@@ -1,15 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Dialog } from "@/components/ui/custom-dialog";
 import { useToast } from "@/components/ui/use-toast";
-import { Plus, Clock, User, FileText, Trash2, Edit3, CalendarDays, ChevronDown } from "lucide-react";
 import { useWedding } from "@/components/providers/wedding-provider";
 import { useT } from "@/lib/i18n/language-context";
+import { Page, PageHeader, AddButton, Panel, Field, Empty, Skeleton, Ico, JK } from "@/components/ui/jk";
 
 type Category = "Solemnization" | "Resepsi" | "Doa" | "Makan" | "Hiburan" | "Lain-lain";
 
@@ -22,13 +18,13 @@ interface Slot {
     category: Category;
 }
 
-const CATEGORY_STYLES: Record<Category, { bg: string; text: string; badge: string; dot: string }> = {
-    Solemnization: { bg: "bg-rose-50", text: "text-rose-700", badge: "bg-rose-100 text-rose-700", dot: "bg-rose-400" },
-    Resepsi:       { bg: "bg-pink-50",  text: "text-pink-700",  badge: "bg-pink-100 text-pink-700",  dot: "bg-pink-400"  },
-    Doa:           { bg: "bg-purple-50",text: "text-purple-700",badge: "bg-purple-100 text-purple-700",dot: "bg-purple-400"},
-    Makan:         { bg: "bg-amber-50", text: "text-amber-700", badge: "bg-amber-100 text-amber-700", dot: "bg-amber-400" },
-    Hiburan:       { bg: "bg-sky-50",   text: "text-sky-700",   badge: "bg-sky-100 text-sky-700",    dot: "bg-sky-400"   },
-    "Lain-lain":   { bg: "bg-slate-50", text: "text-slate-700", badge: "bg-slate-100 text-slate-600",dot: "bg-slate-400" },
+const CATEGORY_TONE: Record<Category, string> = {
+    Solemnization: "#0F4C3A",
+    Resepsi:       "#7A1F1F",
+    Doa:           "#1A6650",
+    Makan:         "#9A7B2A",
+    Hiburan:       "#1F5E7A",
+    "Lain-lain":   "#6B6045",
 };
 
 const CATEGORIES: Category[] = ["Solemnization", "Resepsi", "Doa", "Makan", "Hiburan", "Lain-lain"];
@@ -51,7 +47,6 @@ export default function TimetablePage() {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [editingSlot, setEditingSlot] = useState<Slot | null>(null);
     const [form, setForm] = useState(EMPTY_FORM);
-    const [expandedId, setExpandedId] = useState<number | null>(null);
     const { toast } = useToast();
 
     const sorted = [...slots].sort((a, b) => a.time.localeCompare(b.time));
@@ -83,6 +78,7 @@ export default function TimetablePage() {
 
     const handleDelete = (id: number) => {
         setSlots(slots.filter(s => s.id !== id));
+        setIsDialogOpen(false);
         toast({ title: t("timetable.slotDeleted"), description: t("timetable.slotDeletedBody"), variant: "success" });
     };
 
@@ -90,231 +86,103 @@ export default function TimetablePage() {
         const [h, m] = time.split(":").map(Number);
         const ampm = h >= 12 ? t("timetable.pm") : t("timetable.am");
         const h12 = h % 12 || 12;
-        return `${h12}:${String(m).padStart(2, "0")} ${ampm}`;
+        return { hm: `${h12}:${String(m).padStart(2, "0")}`, ampm };
     };
 
-    if (weddingLoading) {
-        return (
-            <div className="flex items-center justify-center h-64">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-            </div>
-        );
-    }
+    if (weddingLoading) return <Skeleton />;
+
+    const first = sorted[0]?.time;
+    const last = sorted[sorted.length - 1]?.time;
 
     return (
-        <div className="space-y-8 pb-24">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
-                <div>
-                    <h1 className="text-3xl font-heading font-bold text-foreground">{t("timetable.title")}</h1>
-                    <p className="text-muted-foreground text-sm">{t("timetable.subtitle")}</p>
-                </div>
-                <Button onClick={openAdd} className="w-fit">
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t("timetable.addSlot")}
-                </Button>
-            </div>
+        <Page>
+            <PageHeader
+                title={t("timetable.title")}
+                meta={sorted.length ? `${sorted.length} ${t("timetable.totalSlots").toLowerCase()} · ${first} – ${last}` : t("timetable.subtitle")}
+                action={<AddButton label="Slot" onClick={openAdd} />}
+            />
 
-            {/* Summary bar */}
-            <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5 }}
-            >
-                <Card variant="gradient" className="p-6 border-none shadow-2xl shadow-primary/10">
-                    <div className="flex flex-wrap items-center gap-6">
-                        <div className="flex items-center gap-3">
-                            <div className="h-10 w-10 rounded-xl bg-white/20 flex items-center justify-center">
-                                <CalendarDays className="h-5 w-5 text-white" />
-                            </div>
-                            <div>
-                                <p className="text-white/80 text-xs uppercase tracking-wider">{t("timetable.totalSlots")}</p>
-                                <p className="text-white font-bold text-xl">{slots.length}</p>
-                            </div>
-                        </div>
-                        <div className="flex flex-wrap gap-2 ml-auto">
-                            {CATEGORIES.map(cat => {
-                                const count = slots.filter(s => s.category === cat).length;
-                                if (count === 0) return null;
-                                return (
-                                    <span key={cat} className="bg-white/20 text-white text-xs px-2.5 py-1 rounded-full font-medium">
-                                        {t(`timeCat.${cat}`)} ({count})
-                                    </span>
-                                );
-                            })}
-                        </div>
-                    </div>
-                </Card>
-            </motion.div>
-
-            {/* Timeline */}
-            <div className="relative">
-                {/* Vertical line */}
-                <div className="absolute left-[38px] top-0 bottom-0 w-0.5 bg-gradient-to-b from-primary/40 via-primary/20 to-transparent hidden md:block" />
-
-                <div className="space-y-4">
-                    <AnimatePresence>
-                        {sorted.map((slot, index) => {
-                            const style = CATEGORY_STYLES[slot.category];
-                            const isExpanded = expandedId === slot.id;
-
+            <Panel>
+                {sorted.length === 0 ? (
+                    <Empty title={t("timetable.empty")} body={t("timetable.emptyBody")}>
+                        <button className="jk-btn jk-btn-primary jk-btn-sm" onClick={openAdd}><Ico.plus size={15} /> {t("timetable.addSlot")}</button>
+                    </Empty>
+                ) : (
+                    <ol>
+                        {sorted.map((slot, i) => {
+                            const tone = CATEGORY_TONE[slot.category];
+                            const { hm, ampm } = formatTime12(slot.time);
+                            const isLast = i === sorted.length - 1;
                             return (
-                                <motion.div
-                                    key={slot.id}
-                                    initial={{ opacity: 0, x: -20 }}
-                                    animate={{ opacity: 1, x: 0 }}
-                                    exit={{ opacity: 0, x: 20, height: 0 }}
-                                    transition={{ delay: index * 0.05 }}
-                                    layout
-                                >
-                                    <div className="flex gap-4 md:gap-6 items-start">
-                                        {/* Time bubble */}
-                                        <div className="flex flex-col items-center shrink-0 w-[76px]">
-                                            <div className={`h-10 w-16 rounded-xl ${style.bg} ${style.text} flex items-center justify-center text-xs font-bold border border-white shadow-sm z-10`}>
-                                                {formatTime12(slot.time)}
-                                            </div>
-                                        </div>
-
-                                        {/* Card */}
-                                        <Card className={`flex-1 p-4 border-border/50 cursor-pointer transition-all duration-200 ${isExpanded ? "shadow-md" : ""}`}
-                                            onClick={() => setExpandedId(isExpanded ? null : slot.id)}
-                                        >
-                                            <div className="flex items-start justify-between gap-2">
-                                                <div className="flex items-center gap-2 flex-1 min-w-0">
-                                                    <div className={`h-2.5 w-2.5 rounded-full shrink-0 ${style.dot}`} />
-                                                    <div className="min-w-0">
-                                                        <p className="font-bold text-foreground truncate">{slot.activity}</p>
-                                                        <div className="flex items-center gap-3 mt-0.5 flex-wrap">
-                                                            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${style.badge}`}>
-                                                                {t(`timeCat.${slot.category}`)}
-                                                            </span>
-                                                            {slot.pic && (
-                                                                <span className="text-xs text-muted-foreground flex items-center gap-1">
-                                                                    <User className="h-3 w-3" />
-                                                                    {slot.pic}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <ChevronDown className={`h-4 w-4 text-muted-foreground shrink-0 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
-                                            </div>
-
-                                            <AnimatePresence>
-                                                {isExpanded && (
-                                                    <motion.div
-                                                        initial={{ height: 0, opacity: 0 }}
-                                                        animate={{ height: "auto", opacity: 1 }}
-                                                        exit={{ height: 0, opacity: 0 }}
-                                                        transition={{ duration: 0.2 }}
-                                                        className="overflow-hidden"
-                                                    >
-                                                        <div className="mt-3 pt-3 border-t border-border/50 space-y-2">
-                                                            {slot.notes && (
-                                                                <p className="text-sm text-muted-foreground flex gap-2">
-                                                                    <FileText className="h-4 w-4 shrink-0 mt-0.5" />
-                                                                    {slot.notes}
-                                                                </p>
-                                                            )}
-                                                            <div className="flex gap-2 pt-1" onClick={e => e.stopPropagation()}>
-                                                                <Button
-                                                                    size="sm"
-                                                                    variant="outline"
-                                                                    onClick={() => openEdit(slot)}
-                                                                    className="border-border/50 hover:bg-primary/5 hover:border-primary/30 text-xs h-8"
-                                                                >
-                                                                    <Edit3 className="h-3.5 w-3.5 mr-1" />
-                                                                    {t("common.edit")}
-                                                                </Button>
-                                                                <Button
-                                                                    size="sm"
-                                                                    variant="outline"
-                                                                    onClick={() => handleDelete(slot.id)}
-                                                                    className="border-red-200 hover:bg-red-50 text-red-500 text-xs h-8"
-                                                                >
-                                                                    <Trash2 className="h-3.5 w-3.5 mr-1" />
-                                                                    {t("common.delete")}
-                                                                </Button>
-                                                            </div>
-                                                        </div>
-                                                    </motion.div>
-                                                )}
-                                            </AnimatePresence>
-                                        </Card>
-                                    </div>
-                                </motion.div>
+                                <li key={slot.id}>
+                                    <button type="button" className="jk-row" onClick={() => openEdit(slot)} style={{ alignItems: "stretch", gap: 0, padding: 0, minHeight: 56, borderTop: 0 }}>
+                                        {/* time */}
+                                        <span className="flex flex-col items-end justify-start text-right" style={{ width: 58, padding: "11px 8px 0 0", flexShrink: 0 }}>
+                                            <span className="jk-num" style={{ fontSize: 13.5, lineHeight: 1.1 }}>{hm}</span>
+                                            <span style={{ fontSize: 10, color: JK.ink500, fontWeight: 600, letterSpacing: 0.4 }}>{ampm}</span>
+                                        </span>
+                                        {/* rail */}
+                                        <span className="relative flex justify-center" style={{ width: 16, flexShrink: 0 }} aria-hidden>
+                                            <span className="absolute" style={{ top: i === 0 ? 16 : 0, bottom: isLast ? "calc(100% - 16px)" : 0, width: 1.5, background: "rgba(201,169,97,0.45)" }} />
+                                            <span className="relative rounded-full" style={{ marginTop: 12, width: 9, height: 9, background: tone, boxShadow: "0 0 0 3px #FFFDF8" }} />
+                                        </span>
+                                        {/* body */}
+                                        <span className="flex-1 min-w-0" style={{ padding: "9px 12px 9px 8px", borderBottom: isLast ? 0 : "1px solid rgba(15,76,58,0.07)" }}>
+                                            <span className="flex items-center gap-2">
+                                                <span className="jk-row-title flex-1 min-w-0" style={{ fontWeight: 600 }}>{slot.activity}</span>
+                                                <span className="jk-tag" style={{ background: `${tone}14`, color: tone }}>{t(`timeCat.${slot.category}`)}</span>
+                                            </span>
+                                            {(slot.pic || slot.notes) && (
+                                                <span className="jk-row-sub block">
+                                                    {slot.pic}{slot.pic && slot.notes ? " · " : ""}{slot.notes}
+                                                </span>
+                                            )}
+                                        </span>
+                                    </button>
+                                </li>
                             );
                         })}
-                    </AnimatePresence>
+                    </ol>
+                )}
+            </Panel>
 
-                    {slots.length === 0 && (
-                        <Card className="p-10 text-center border-border/50">
-                            <Clock className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-                            <p className="font-medium text-foreground">{t("timetable.empty")}</p>
-                            <p className="text-sm text-muted-foreground mt-1">{t("timetable.emptyBody")}</p>
-                        </Card>
-                    )}
-                </div>
-            </div>
-
-            {/* Dialog */}
             <Dialog
                 isOpen={isDialogOpen}
                 onClose={() => setIsDialogOpen(false)}
                 title={editingSlot ? t("timetable.editSlot") : t("timetable.addTitle")}
             >
-                <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="space-y-4">
-                    <div className="grid grid-cols-2 gap-3">
-                        <div className="col-span-1">
-                            <label className="text-sm font-medium text-foreground mb-1 block">{t("timetable.time")}</label>
-                            <Input
-                                type="time"
-                                value={form.time}
-                                onChange={e => setForm({ ...form, time: e.target.value })}
-                                required
-                            />
-                        </div>
-                        <div className="col-span-1">
-                            <label className="text-sm font-medium text-foreground mb-1 block">{t("timetable.category")}</label>
-                            <select
-                                value={form.category}
-                                onChange={e => setForm({ ...form, category: e.target.value as Category })}
-                                className="w-full h-10 px-3 rounded-xl border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                            >
+                <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="jk-form">
+                    <div className="jk-form-row">
+                        <Field label={t("timetable.time")}>
+                            <input className="jk-input" type="time" value={form.time} onChange={e => setForm({ ...form, time: e.target.value })} required />
+                        </Field>
+                        <Field label={t("timetable.category")}>
+                            <select className="jk-input" value={form.category} onChange={e => setForm({ ...form, category: e.target.value as Category })}>
                                 {CATEGORIES.map(c => <option key={c} value={c}>{t(`timeCat.${c}`)}</option>)}
                             </select>
-                        </div>
+                        </Field>
                     </div>
-                    <div>
-                        <label className="text-sm font-medium text-foreground mb-1 block">{t("timetable.activity")}</label>
-                        <Input
-                            value={form.activity}
-                            onChange={e => setForm({ ...form, activity: e.target.value })}
-                            placeholder={t("timetable.activityPlaceholder")}
-                            required
-                        />
+                    <Field label={t("timetable.activity")}>
+                        <input className="jk-input" value={form.activity} onChange={e => setForm({ ...form, activity: e.target.value })} placeholder={t("timetable.activityPlaceholder")} required />
+                    </Field>
+                    <Field label={t("timetable.pic")}>
+                        <input className="jk-input" value={form.pic} onChange={e => setForm({ ...form, pic: e.target.value })} placeholder={t("timetable.picPlaceholder")} />
+                    </Field>
+                    <Field label={t("timetable.notes")}>
+                        <input className="jk-input" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder={t("timetable.notesPlaceholder")} />
+                    </Field>
+                    <div className="flex gap-2">
+                        {editingSlot && (
+                            <button type="button" className="jk-btn jk-btn-danger" onClick={() => handleDelete(editingSlot.id)} aria-label={t("common.delete")}>
+                                <Ico.trash size={15} />
+                            </button>
+                        )}
+                        <button type="submit" className="jk-btn jk-btn-primary flex-1">
+                            {editingSlot ? t("timetable.editSlot") : t("timetable.addSlot")}
+                        </button>
                     </div>
-                    <div>
-                        <label className="text-sm font-medium text-foreground mb-1 block">{t("timetable.pic")}</label>
-                        <Input
-                            value={form.pic}
-                            onChange={e => setForm({ ...form, pic: e.target.value })}
-                            placeholder={t("timetable.picPlaceholder")}
-                        />
-                    </div>
-                    <div>
-                        <label className="text-sm font-medium text-foreground mb-1 block">{t("timetable.notes")}</label>
-                        <Input
-                            value={form.notes}
-                            onChange={e => setForm({ ...form, notes: e.target.value })}
-                            placeholder={t("timetable.notesPlaceholder")}
-                        />
-                    </div>
-                    <Button type="submit" className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
-                        {editingSlot ? t("timetable.editSlot") : t("timetable.addSlot")}
-                    </Button>
                 </form>
             </Dialog>
-        </div>
+        </Page>
     );
 }

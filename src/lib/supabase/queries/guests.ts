@@ -14,6 +14,12 @@ export type DbGuest = {
   group_color: string | null;
   pax: number;
   rsvp_status: "hadir" | "tidak" | "pending";
+  /** Secret for the guest's personal RSVP link (migration 010). */
+  rsvp_token: string | null;
+  /** Wish / note left by the guest when replying online. */
+  rsvp_message: string | null;
+  rsvp_responded_at: string | null;
+  rsvp_source: "manual" | "link";
   created_at: string;
 };
 

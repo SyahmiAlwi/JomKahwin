@@ -2,18 +2,14 @@
 
 import { use, useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  ArrowLeft, Trash2, Image as ImageIcon,
-  X, Loader2, CheckCircle2,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Image as ImageIcon, X, Loader2, CheckCircle2 } from "lucide-react";
 import {
   useNote, useUpdateNote, useDeleteNote,
   uploadNoteImage, type NoteImage,
 } from "@/lib/supabase/queries/notes";
 import { useToast } from "@/components/ui/use-toast";
+import { Dialog } from "@/components/ui/custom-dialog";
+import { Page, Panel, Empty, Ico, JK } from "@/components/ui/jk";
 
 type SaveStatus = "idle" | "saving" | "saved";
 
@@ -29,9 +25,7 @@ function relativeTime(dateString: string): string {
   if (hours < 24) return `${hours}j lalu`;
   if (days === 1) return "Semalam";
   if (days < 30) return `${days}h lalu`;
-  return new Date(dateString).toLocaleDateString("ms-MY", {
-    day: "numeric", month: "short", year: "numeric",
-  });
+  return new Date(dateString).toLocaleDateString("ms-MY", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function useAutoResize(ref: React.RefObject<HTMLTextAreaElement | null>, value: string) {
@@ -43,11 +37,7 @@ function useAutoResize(ref: React.RefObject<HTMLTextAreaElement | null>, value: 
   }, [value, ref]);
 }
 
-export default function NoteEditorPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default function NoteEditorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const { toast } = useToast();
@@ -96,12 +86,7 @@ export default function NoteEditorPage({
       setSaveStatus("saving");
       saveTimeoutRef.current = setTimeout(async () => {
         try {
-          await updateNote.mutateAsync({
-            id,
-            title: t.trim() || null,
-            body: b.trim() || null,
-            images: imgs,
-          });
+          await updateNote.mutateAsync({ id, title: t.trim() || null, body: b.trim() || null, images: imgs });
           setSaveStatus("saved");
           savedTimerRef.current = setTimeout(() => setSaveStatus("idle"), 2000);
         } catch {
@@ -153,236 +138,104 @@ export default function NoteEditorPage({
 
   if (isLoading) {
     return (
-      <div className="max-w-2xl mx-auto space-y-4 animate-pulse pt-2">
-        <div className="h-5 w-24 bg-muted rounded-lg" />
-        <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
-          <div className="h-8 w-3/5 bg-muted rounded-lg" />
-          <div className="h-px bg-border/60" />
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-4 bg-muted rounded" style={{ width: `${70 + i * 10}%` }} />
-          ))}
-        </div>
-      </div>
+      <Page>
+        <div className="jk-skel" style={{ height: 36, width: 120, marginBottom: 10 }} />
+        <div className="jk-skel" style={{ height: 260 }} />
+      </Page>
     );
   }
 
   if (!note) {
     return (
-      <div className="max-w-2xl mx-auto pt-12 text-center">
-        <p className="text-muted-foreground text-sm mb-4">Nota tidak dijumpai.</p>
-        <Button
-          variant="ghost"
-          onClick={() => router.push("/dashboard/notes")}
-          className="text-sm rounded-xl"
-        >
-          ← Kembali ke Nota
-        </Button>
-      </div>
+      <Page>
+        <Panel className="mt-2">
+          <Empty title="Nota tidak dijumpai">
+            <button className="jk-btn jk-btn-ghost jk-btn-sm" onClick={() => router.push("/dashboard/notes")}>Kembali ke nota</button>
+          </Empty>
+        </Panel>
+      </Page>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
-      {/* Top bar */}
-      <div className="flex items-center justify-between mb-5">
-        <button
-          onClick={() => router.push("/dashboard/notes")}
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors group"
-        >
-          <ArrowLeft className="w-4 h-4 transition-transform duration-150 group-hover:-translate-x-0.5" />
-          <span>Nota</span>
+    <Page>
+      {/* Toolbar: back · status · actions */}
+      <div className="flex items-center gap-1 mb-2" style={{ minHeight: 40 }}>
+        <button onClick={() => router.push("/dashboard/notes")} className="jk-btn jk-btn-sm" style={{ background: "transparent", color: JK.emerald, paddingLeft: 4, marginLeft: -4 }}>
+          <Ico.back size={18} /> Nota
         </button>
-
-        <div className="flex items-center gap-2">
-          <AnimatePresence mode="wait">
-            {saveStatus === "saving" && (
-              <motion.span
-                key="saving"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.15 }}
-                className="flex items-center gap-1.5 text-xs text-muted-foreground"
-              >
-                <Loader2 className="w-3 h-3 animate-spin" />
-                Menyimpan…
-              </motion.span>
-            )}
-            {saveStatus === "saved" && (
-              <motion.span
-                key="saved"
-                initial={{ opacity: 0, scale: 0.88 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.15 }}
-                className="flex items-center gap-1.5 text-xs text-primary"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Disimpan
-              </motion.span>
-            )}
-          </AnimatePresence>
-
-          <button
-            onClick={() => setShowDeleteConfirm(true)}
-            className="p-2 rounded-xl text-muted-foreground hover:text-rose-500 hover:bg-rose-50 transition-colors"
-            aria-label="Padam nota"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </div>
+        <span className="flex-1" />
+        <span aria-live="polite" className="flex items-center gap-1 mr-1" style={{ fontSize: 11.5, color: saveStatus === "saved" ? JK.emerald : JK.ink500 }}>
+          {saveStatus === "saving" && <><Loader2 className="w-3 h-3 animate-spin" /> Menyimpan…</>}
+          {saveStatus === "saved" && <><CheckCircle2 className="w-3.5 h-3.5" /> Disimpan</>}
+          {saveStatus === "idle" && <span style={{ color: JK.ink300 }}>{relativeTime(note.updated_at)}</span>}
+        </span>
+        <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
+        <button onClick={() => fileInputRef.current?.click()} disabled={isUploading} className="jk-icon-btn" aria-label="Tambah gambar">
+          {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImageIcon className="w-[17px] h-[17px]" />}
+        </button>
+        <button onClick={() => setShowDeleteConfirm(true)} className="jk-icon-btn is-danger" aria-label="Padam nota">
+          <Ico.trash size={17} />
+        </button>
       </div>
 
-      {/* Editor card */}
-      <div className="bg-card border border-border rounded-2xl overflow-hidden">
-        {/* Title */}
-        <div className="px-5 pt-5 pb-3">
+      <Panel>
+        <div style={{ padding: "12px 14px 0" }}>
           <textarea
             ref={titleRef}
             value={title}
             onChange={(e) => handleTitleChange(e.target.value)}
-            placeholder="Tajuk nota…"
+            placeholder="Tajuk"
             rows={1}
-            className={cn(
-              "w-full resize-none overflow-hidden bg-transparent",
-              "text-xl font-bold text-foreground font-heading leading-snug",
-              "placeholder:text-muted-foreground/40",
-              "focus:outline-none"
-            )}
+            aria-label="Tajuk nota"
+            className="w-full resize-none overflow-hidden bg-transparent focus:outline-none font-heading italic font-semibold placeholder:text-[#C9BC9C]"
+            style={{ fontSize: 22, lineHeight: 1.2, color: JK.emerald }}
           />
         </div>
-
-        <div className="mx-5 h-px bg-border/60" />
-
-        {/* Body */}
-        <div className="px-5 py-4">
+        <div style={{ padding: "4px 14px 12px" }}>
           <textarea
             ref={bodyRef}
             value={body}
             onChange={(e) => handleBodyChange(e.target.value)}
-            placeholder="Mula menulis di sini…"
-            rows={10}
-            className={cn(
-              "w-full resize-none overflow-hidden bg-transparent min-h-[200px]",
-              "text-sm leading-7 text-foreground",
-              "placeholder:text-muted-foreground/40",
-              "focus:outline-none"
-            )}
+            placeholder="Mula menulis…"
+            rows={8}
+            aria-label="Isi nota"
+            className="w-full resize-none overflow-hidden bg-transparent focus:outline-none placeholder:text-[#C9BC9C]"
+            style={{ fontSize: 15, lineHeight: 1.6, color: JK.ink, minHeight: 180 }}
           />
         </div>
 
-        {/* Image grid */}
         {images.length > 0 && (
-          <div className="px-5 pb-4">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {images.map((img, i) => (
-                <motion.div
-                  key={img.storage_path}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ duration: 0.15 }}
-                  className="relative group aspect-square rounded-xl overflow-hidden bg-muted"
+          <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5" style={{ padding: "0 14px 14px" }}>
+            {images.map((img, i) => (
+              <div key={img.storage_path} className="relative aspect-square overflow-hidden rounded-lg" style={{ background: "#F5EBD9" }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={img.url} alt={img.name} className="h-full w-full object-cover" />
+                <button
+                  onClick={() => handleImageRemove(i)}
+                  className="absolute top-1 right-1 flex items-center justify-center rounded-full"
+                  style={{ width: 24, height: 24, background: "rgba(31,26,18,0.65)", color: JK.cream }}
+                  aria-label="Buang gambar"
                 >
-                  <img
-                    src={img.url}
-                    alt={img.name}
-                    className="w-full h-full object-cover"
-                  />
-                  <button
-                    onClick={() => handleImageRemove(i)}
-                    className="absolute top-1.5 right-1.5 p-1 rounded-full bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity"
-                    aria-label="Buang gambar"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Toolbar */}
-        <div className="px-5 pb-4 pt-3 flex items-center justify-between border-t border-border/60">
-          <div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              className="hidden"
-              onChange={handleImageUpload}
-            />
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isUploading}
-              className={cn(
-                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors",
-                "text-muted-foreground hover:text-foreground hover:bg-muted",
-                isUploading && "opacity-50 pointer-events-none"
-              )}
-            >
-              {isUploading ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <ImageIcon className="w-3.5 h-3.5" />
-              )}
-              Tambah Gambar
-            </button>
-          </div>
-          <span className="text-xs text-muted-foreground/50">
-            {relativeTime(note.updated_at)}
-          </span>
-        </div>
-      </div>
-
-      {/* Delete confirm sheet */}
-      <AnimatePresence>
-        {showDeleteConfirm && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
-            onClick={() => setShowDeleteConfirm(false)}
-          >
-            <motion.div
-              initial={{ y: 24, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 24, opacity: 0 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-card border border-border rounded-2xl p-6 w-full max-w-sm"
-            >
-              <h3 className="font-semibold text-foreground mb-1.5">Padam nota ini?</h3>
-              <p className="text-sm text-muted-foreground mb-5 leading-relaxed">
-                Semua teks dan gambar dalam nota ini akan dipadamkan. Tindakan ini tidak boleh dibatalkan.
-              </p>
-              <div className="flex gap-3">
-                <Button
-                  variant="outline"
-                  className="flex-1 rounded-xl"
-                  onClick={() => setShowDeleteConfirm(false)}
-                >
-                  Batal
-                </Button>
-                <Button
-                  className="flex-1 rounded-xl bg-rose-500 text-white hover:bg-rose-600"
-                  onClick={handleDelete}
-                  disabled={deleteNote.isPending}
-                >
-                  {deleteNote.isPending ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    "Padam"
-                  )}
-                </Button>
+                  <X className="w-3 h-3" />
+                </button>
               </div>
-            </motion.div>
-          </motion.div>
+            ))}
+          </div>
         )}
-      </AnimatePresence>
-    </div>
+      </Panel>
+
+      <Dialog isOpen={showDeleteConfirm} onClose={() => setShowDeleteConfirm(false)} title="Padam nota ini?">
+        <p style={{ fontSize: 13.5, color: JK.ink500, marginBottom: 14, lineHeight: 1.45 }}>
+          Semua teks dan gambar dalam nota ini akan dipadam. Tindakan ini tidak boleh dibatalkan.
+        </p>
+        <div className="flex gap-2">
+          <button className="jk-btn jk-btn-ghost flex-1" onClick={() => setShowDeleteConfirm(false)}>Batal</button>
+          <button className="jk-btn flex-1" style={{ background: "#9B2D2D", color: JK.cream }} onClick={handleDelete} disabled={deleteNote.isPending}>
+            {deleteNote.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Padam"}
+          </button>
+        </div>
+      </Dialog>
+    </Page>
   );
 }

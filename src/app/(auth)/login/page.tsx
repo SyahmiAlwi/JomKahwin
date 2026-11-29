@@ -1,116 +1,71 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { AuthForm } from "@/components/features/auth-form";
-import { Heart } from "lucide-react";
 import { useT } from "@/lib/i18n/language-context";
+import { SongketStrip } from "@/components/ui/songket-strip";
+import { Ico } from "@/components/ui/jk";
 
 export default function LoginPage() {
     const t = useT();
+    const reduce = useReducedMotion();
+    const features = [
+        { icon: <Ico.wallet size={17} />, text: t("auth.features.budget") },
+        { icon: <Ico.users size={17} />, text: t("auth.features.guests") },
+        { icon: <Ico.check size={17} />, text: t("auth.features.checklist") },
+        { icon: <Ico.calendar size={17} />, text: t("auth.features.countdown") },
+    ];
+
     return (
-        <main className="min-h-screen flex overflow-hidden">
-
-            {/* ── Left Panel — Brand Identity (hidden on mobile) ── */}
-            <div className="hidden lg:flex lg:w-[45%] relative flex-col items-center justify-center overflow-hidden bg-dark-gradient">
-                {/* Batik overlay */}
-                <div className="absolute inset-0 bg-batik-dark pointer-events-none" />
-
-                {/* Glow orbs */}
-                <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] rounded-full bg-primary/20 blur-[120px]" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[400px] h-[400px] rounded-full bg-accent/15 blur-[100px]" />
-
-                {/* Corner decorative rose */}
-                <div className="absolute top-8 right-8 opacity-20">
-                    <div className="w-32 h-32 rounded-full border-2 border-primary/40" />
-                    <div className="absolute top-4 left-4 w-24 h-24 rounded-full border border-primary/25" />
-                    <div className="absolute top-8 left-8 w-16 h-16 rounded-full border border-primary/15" />
-                </div>
-                <div className="absolute bottom-8 left-8 opacity-20">
-                    <div className="w-24 h-24 rounded-full border-2 border-accent/40" />
-                    <div className="absolute top-3 left-3 w-18 h-18 rounded-full border border-accent/25" />
-                </div>
-
-                {/* Content */}
-                <motion.div
-                    className="relative z-10 text-center px-12 max-w-md"
-                    initial={{ opacity: 0, y: 30 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-                >
-                    {/* Logo icon */}
-                    <div className="flex justify-center mb-8">
-                        <div className="h-16 w-16 rounded-2xl bg-white/10 border border-white/20 backdrop-blur-sm flex items-center justify-center">
-                            <Heart className="h-8 w-8 text-primary fill-primary/30" />
-                        </div>
+        <main className="min-h-screen flex" style={{ background: "#FBF5E7" }}>
+            {/* Brand panel (desktop) */}
+            <aside
+                className="hidden lg:flex lg:w-[42%] relative flex-col justify-between overflow-hidden"
+                style={{ background: "linear-gradient(160deg, #13573F 0%, #0F4C3A 50%, #0A3328 100%)", color: "#FBF5E7" }}
+            >
+                <SongketStrip height={12} color="#D8BF85" accent="#9A7B2A" />
+                <div className="px-12 max-w-md">
+                    <div className="flex items-center gap-2 mb-6" style={{ color: "#D8BF85" }}>
+                        <Ico.heart size={22} />
                     </div>
-
-                    <h1 className="font-heading text-5xl font-bold text-white leading-tight mb-4">
-                        JomKahwin!
-                    </h1>
-
-                    <p className="text-white/60 text-lg leading-relaxed mb-10">
-                        {t("brand.tagline")}
-                    </p>
-
-                    <div className="space-y-3 text-left">
-                        {[
-                            { emoji: "💰", text: t("auth.features.budget") },
-                            { emoji: "👥", text: t("auth.features.guests") },
-                            { emoji: "✅", text: t("auth.features.checklist") },
-                            { emoji: "💍", text: t("auth.features.countdown") },
-                        ].map((item, i) => (
-                            <motion.div
-                                key={i}
-                                className="flex items-center gap-3 text-white/70"
-                                initial={{ opacity: 0, x: -20 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                transition={{ delay: 0.4 + i * 0.1, duration: 0.5 }}
-                            >
-                                <span className="text-xl">{item.emoji}</span>
-                                <span className="text-sm font-medium">{item.text}</span>
-                            </motion.div>
+                    <h1 className="font-heading italic font-semibold" style={{ fontSize: 52, lineHeight: 1 }}>JomKahwin!</h1>
+                    <p className="mt-3" style={{ fontSize: 16, lineHeight: 1.5, color: "rgba(235,221,180,0.85)" }}>{t("brand.tagline")}</p>
+                    <ul className="mt-8 space-y-2.5">
+                        {features.map((f) => (
+                            <li key={f.text} className="flex items-center gap-3" style={{ fontSize: 14, color: "rgba(251,245,231,0.85)" }}>
+                                <span className="flex items-center justify-center rounded-lg" style={{ width: 30, height: 30, background: "rgba(201,169,97,0.18)", color: "#D8BF85" }}>{f.icon}</span>
+                                {f.text}
+                            </li>
                         ))}
-                    </div>
-                </motion.div>
-
-                {/* Bottom tagline */}
-                <motion.p
-                    className="absolute bottom-8 text-white/30 text-xs tracking-widest uppercase"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: 1 }}
-                >
+                    </ul>
+                </div>
+                <p className="px-12 pb-8" style={{ fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: "rgba(235,221,180,0.5)" }}>
                     {t("auth.footerTagline")}
-                </motion.p>
-            </div>
+                </p>
+            </aside>
 
-            {/* ── Right Panel — Auth Form ── */}
-            <div className="flex-1 flex flex-col items-center justify-center bg-background relative px-6 py-12 overflow-y-auto">
-                {/* Mobile brand header */}
-                <div className="lg:hidden text-center mb-8">
-                    <div className="flex justify-center mb-3">
-                        <div className="h-12 w-12 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center">
-                            <Heart className="h-6 w-6 text-primary fill-primary/20" />
-                        </div>
+            {/* Form */}
+            <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 overflow-y-auto">
+                <div className="lg:hidden text-center mb-5">
+                    <div className="inline-flex items-center gap-1.5" style={{ color: "#0F4C3A" }}>
+                        <Ico.heart size={20} />
+                        <span className="font-heading italic font-semibold" style={{ fontSize: 28 }}>{t("brand.title")}</span>
                     </div>
-                    <h1 className="font-heading text-3xl font-bold text-foreground">{t("brand.title")}</h1>
-                    <p className="text-muted-foreground text-sm mt-1">{t("brand.taglineShort")}</p>
+                    <p style={{ fontSize: 13, color: "#6B6045", marginTop: 2 }}>{t("brand.taglineShort")}</p>
                 </div>
 
-                {/* Auth card */}
                 <motion.div
                     className="w-full max-w-sm"
-                    initial={{ opacity: 0, y: 20 }}
+                    initial={reduce ? false : { opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+                    transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
                 >
-                    <div className="bg-white rounded-2xl shadow-lg shadow-black/[0.06] border border-border p-8">
+                    <div className="jk-panel" style={{ padding: 20 }}>
                         <AuthForm />
                     </div>
-
-                    <p className="text-center text-xs text-muted-foreground mt-6">
+                    <p className="text-center mt-4" style={{ fontSize: 11.5, color: "#6B6045" }}>
                         {t("auth.terms")}{" "}
-                        <span className="text-primary hover:underline cursor-pointer">{t("auth.termsOfService")}</span>{" "}
+                        <span style={{ color: "#0F4C3A", fontWeight: 600 }}>{t("auth.termsOfService")}</span>{" "}
                         {t("auth.termsSuffix")}
                     </p>
                 </motion.div>

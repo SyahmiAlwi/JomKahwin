@@ -1,421 +1,397 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogFooter,
-} from "@/components/ui/dialog";
-import { CheckSquare, Users, Wallet, Plus, Heart } from "lucide-react";
-import { motion } from "framer-motion";
-import { useToast } from "@/components/ui/use-toast";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useUser } from "@/components/providers/user-provider";
-import { useGuests } from "@/lib/supabase/queries/guests";
-import { useBudgetCategories } from "@/lib/supabase/queries/budget";
-import { useChecklistTasks } from "@/lib/supabase/queries/checklist";
-import {
-    useEvents,
-    useAddEvent,
-    calcDaysLeft,
-    formatDate,
-} from "@/lib/supabase/queries/events";
 import { useWedding } from "@/components/providers/wedding-provider";
-import { createClient } from "@/lib/supabase/client";
-import { logActivity } from "@/lib/activity-log";
+import { useGuests } from "@/lib/supabase/queries/guests";
+import { useBudgetExpenses, useBudgetFunds } from "@/lib/supabase/queries/budget";
+import { useChecklistTasks, type ChecklistTask } from "@/lib/supabase/queries/checklist";
+import { useEvents, calcDaysLeft, formatDate } from "@/lib/supabase/queries/events";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { SongketStrip } from "@/components/ui/songket-strip";
+import { Page, Section, Panel, Meter, Ico, JK, fmtMyr } from "@/components/ui/jk";
 
-type TimeLeft = { days: number; hours: number; minutes: number; seconds: number };
+type T = (key: string, vars?: Record<string, string | number>) => string;
 
-function calcTimeLeft(dateStr: string): TimeLeft {
-    const target = new Date(dateStr + "T00:00:00");
-    const diff = target.getTime() - Date.now();
-    if (diff <= 0) return { days: 0, hours: 0, minutes: 0, seconds: 0 };
-    return {
-        days: Math.floor(diff / (1000 * 60 * 60 * 24)),
-        hours: Math.floor((diff / (1000 * 60 * 60)) % 24),
-        minutes: Math.floor((diff / (1000 * 60)) % 60),
-        seconds: Math.floor((diff / 1000) % 60),
-    };
+// ── Helpers ─────────────────────────────────────────────────────
+
+/** Re-render every `ms` (used for the live countdown). */
+function useNow(ms: number) {
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        const id = setInterval(() => setNow(Date.now()), ms);
+        return () => clearInterval(id);
+    }, [ms]);
+    return now;
 }
 
-const EVENT_TYPES = ["Nikah", "Tunang", "Resepsi"] as const;
+type EventLike = { id: string; name: string; date?: string | null; type?: string | null };
 
-export default function DashboardPage() {
-    const { toast } = useToast();
-    const { user } = useUser();
-    const { weddingId, isLoading: weddingLoading } = useWedding();
-    const { lang, t } = useLanguage();
-    const numLocale = lang === "en" ? "en-GB" : "ms-MY";
-
-    const { data: events = [], isLoading: eventsLoading } = useEvents();
-    const { data: guests = [] } = useGuests();
-    const { data: categories = [] } = useBudgetCategories();
-    const { data: tasks = [] } = useChecklistTasks();
-
-    const totalBudget = categories.reduce((sum, c) => sum + c.allocated, 0);
-    const totalGuests = guests.reduce((sum, g) => sum + g.pax, 0);
-    const completedTasks = tasks.filter((t) => t.completed).length;
-    const totalTasks = tasks.length;
-
-    const nextEvent = useMemo(
+function useNextEvent() {
+    const { data: events = [], isLoading } = useEvents();
+    const next = useMemo<EventLike | null>(
         () =>
             events
                 .filter((e) => e.date && calcDaysLeft(e.date) >= 0)
                 .sort((a, b) => calcDaysLeft(a.date!) - calcDaysLeft(b.date!))[0] ?? null,
-        [events]
+        [events],
+    );
+    return { events, next, isLoading };
+}
+
+/** Tasks most worth doing now: important first, then in-progress, then template order. */
+function rankTasks(tasks: ChecklistTask[]) {
+    const statusRank: Record<string, number> = { in_progress: 0, not_yet: 1, kiv: 2 };
+    return tasks
+        .filter((t) => t.status !== "settle")
+        .sort(
+            (a, b) =>
+                Number(b.is_important) - Number(a.is_important) ||
+                (statusRank[a.status] ?? 3) - (statusRank[b.status] ?? 3) ||
+                (a.sort_order ?? 0) - (b.sort_order ?? 0),
+        );
+}
+
+// ── Hero: greeting + countdown to the next event ────────────────
+
+function Hero({ t, lang }: { t: T; lang: "ms" | "en" }) {
+    const { user } = useUser();
+    const { next, isLoading: el } = useNextEvent();
+    const { members, inviteCode, isLoading: wl } = useWedding();
+    const isLoading = el || wl;
+    const solo = members.length <= 1;
+    const now = useNow(30_000);
+
+    const name = (user?.user_metadata?.full_name as string | undefined)?.split(" ")[0] ?? user?.email?.split("@")[0] ?? t("home.v2.defaultName");
+    const hour = new Date(now).getHours();
+    const greet = t(hour < 12 ? "home.v2.greet.morning" : hour < 18 ? "home.v2.greet.afternoon" : "home.v2.greet.evening");
+
+    const target = next?.date ? new Date(next.date + "T00:00:00").getTime() : 0;
+    const diff = Math.max(0, target - now);
+    const days = Math.floor(diff / 86_400_000);
+    const hours = Math.floor((diff % 86_400_000) / 3_600_000);
+    const mins = Math.floor((diff % 3_600_000) / 60_000);
+    const isToday = !!next?.date && calcDaysLeft(next.date) === 0;
+
+    const prompt = (title: string, body: string, href: string, cta: string) => (
+        <div className="flex items-end gap-3 mt-1.5">
+            <div className="flex-1 min-w-0">
+                <div className="font-heading italic font-semibold" style={{ fontSize: 22, lineHeight: 1.1 }}>{title}</div>
+                <div style={{ fontSize: 12.5, color: "rgba(235,221,180,0.85)", marginTop: 3, lineHeight: 1.35 }}>{body}</div>
+            </div>
+            <Link href={href} className="jk-btn jk-btn-gold jk-btn-sm" style={{ flexShrink: 0 }}>{cta}</Link>
+        </div>
     );
 
-    const [timeLeft, setTimeLeft] = useState<TimeLeft>({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+    return (
+        <div className="jk-hero">
+            <SongketStrip height={8} color="#D8BF85" accent="#9A7B2A" />
+            <div style={{ padding: "10px 14px 12px" }}>
+                <div style={{ fontSize: 12.5, color: "rgba(235,221,180,0.85)" }}>
+                    {greet}, <span style={{ fontWeight: 600, color: JK.cream }}>{name}</span>
+                </div>
 
-    useEffect(() => {
-        if (!nextEvent?.date) return;
-        const tick = () => setTimeLeft(calcTimeLeft(nextEvent.date!));
-        tick();
-        const id = setInterval(tick, 1000);
-        return () => clearInterval(id);
-    }, [nextEvent?.date]);
-
-    const [dialogOpen, setDialogOpen] = useState(false);
-    const [newName, setNewName] = useState("");
-    const [newDate, setNewDate] = useState("");
-    const [newType, setNewType] = useState<string>(EVENT_TYPES[0]);
-
-    const addEvent = useAddEvent();
-
-    const handleAddEvent = async () => {
-        if (!newName.trim() || !newDate) {
-            toast({ title: t("home.fillAllInfo"), variant: "error" });
-            return;
-        }
-        try {
-            const newEvent = await addEvent.mutateAsync({
-                name: newName.trim(),
-                date: newDate,
-                type: newType,
-            });
-            toast({ title: t("home.eventAdded"), variant: "default" });
-            setDialogOpen(false);
-            setNewName(""); setNewDate(""); setNewType(EVENT_TYPES[0]);
-            if (weddingId && user) {
-                const supabase = createClient();
-                await logActivity({
-                    supabase, weddingId, userId: user.id,
-                    action: "event.add", entityType: "event", entityName: newEvent.name,
-                });
-            }
-        } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : t("common.tryAgain");
-            toast({ title: t("home.failAddEvent"), description: msg, variant: "error" });
-        }
-    };
-
-    const displayName =
-        user?.user_metadata?.full_name ??
-        user?.email?.split("@")[0] ??
-        t("common.user");
-
-    if (weddingLoading) {
-        return (
-            <div className="flex items-center justify-center h-64">
-                <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary border-t-transparent" />
+                {isLoading ? (
+                    <div style={{ height: 66 }} />
+                ) : !next && solo ? (
+                    prompt(t("home.v2.invite.title"), t("home.v2.invite.body", { code: inviteCode ?? "------" }), "/dashboard/settings", t("home.v2.invite.cta"))
+                ) : !next ? (
+                    prompt(t("home.v2.noEventTitle"), t("home.v2.noEventBody"), "/dashboard/countdown", t("home.v2.noEventCta"))
+                ) : isToday ? (
+                    <div className="mt-1">
+                        <div className="font-heading italic font-semibold" style={{ fontSize: 34, lineHeight: 1 }}>{t("home.v2.today")}</div>
+                        <div style={{ fontSize: 12.5, color: "rgba(235,221,180,0.85)", marginTop: 4 }}>{next.name} · {t("home.v2.todayBody")}</div>
+                    </div>
+                ) : (
+                    <Link href="/dashboard/countdown" className="flex items-end gap-3 no-underline" style={{ color: "inherit", marginTop: 2 }}>
+                        <span className="font-heading font-semibold" style={{ fontSize: 56, lineHeight: 0.92, fontVariantNumeric: "tabular-nums" }}>{days}</span>
+                        <div className="flex-1 min-w-0" style={{ paddingBottom: 3 }}>
+                            <div style={{ fontSize: 12, color: "rgba(235,221,180,0.85)" }}>{t("home.v2.daysTo", { event: "" }).trim()}</div>
+                            <div className="font-heading italic font-semibold truncate" style={{ fontSize: 19, lineHeight: 1.15 }}>{next.name}</div>
+                        </div>
+                        <div className="text-right" style={{ paddingBottom: 4, fontSize: 11, color: "rgba(235,221,180,0.8)", fontVariantNumeric: "tabular-nums", lineHeight: 1.4 }}>
+                            <div>{formatDate(next.date!, lang)}</div>
+                            <div>{hours}{t("home.time.hours").charAt(0).toLowerCase()} {mins}{t("home.time.minutes").charAt(0).toLowerCase()}</div>
+                        </div>
+                    </Link>
+                )}
             </div>
-        );
-    }
+        </div>
+    );
+}
+
+// ── Progress: one panel, three columns, each a link ────────────
+
+function Progress({ t }: { t: T }) {
+    const { data: guests = [] } = useGuests();
+    const { data: funds = [] } = useBudgetFunds();
+    const { data: expenses = [] } = useBudgetExpenses();
+    const { data: tasks = [] } = useChecklistTasks();
+
+    const totalFunds = funds.reduce((s, f) => s + f.amount, 0);
+    const spent = expenses.reduce((s, e) => s + e.amount, 0);
+    const done = tasks.filter((x) => x.status === "settle").length;
+    const confirmed = guests.filter((g) => g.rsvp_status === "hadir").reduce((s, g) => s + (g.pax ?? 1), 0);
+    const totalPax = guests.reduce((s, g) => s + (g.pax ?? 1), 0);
+    const pct = (a: number, b: number) => (b ? Math.min(100, Math.round((a / b) * 100)) : 0);
+    const over = spent > totalFunds && totalFunds > 0;
+
+    const tiles = [
+        { label: t("home.v2.tile.budget"), value: fmtMyr(spent), sub: `/ ${fmtMyr(totalFunds)}`, pct: pct(spent, totalFunds), tone: over ? "#B42318" : JK.goldDeep, href: "/dashboard/budget" },
+        { label: t("home.v2.tile.tasks"), value: `${done}`, sub: `/ ${tasks.length}`, pct: pct(done, tasks.length), tone: JK.emerald, href: "/dashboard/checklist" },
+        { label: t("home.v2.tile.guests"), value: `${confirmed}`, sub: `/ ${totalPax}`, pct: pct(confirmed, totalPax), tone: JK.rose, href: "/dashboard/guests" },
+    ];
 
     return (
-        <div className="space-y-8 pb-20">
-
-            {/* ── Hero Greeting ────────────────────────────────── */}
-            <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5 }}
-            >
-                <div
-                    className="relative rounded-2xl overflow-hidden p-6"
-                    style={{ background: "linear-gradient(135deg, #1A0818 0%, #2D1030 60%, #3A1538 100%)" }}
-                >
-                    {/* Batik overlay */}
-                    <div className="absolute inset-0 bg-batik-dark pointer-events-none opacity-60" />
-                    {/* Glow */}
-                    <div className="absolute right-0 top-0 w-64 h-64 bg-primary/25 blur-3xl pointer-events-none rounded-full -translate-y-1/2 translate-x-1/4" />
-
-                    <div className="relative z-10 flex items-center justify-between">
-                        <div>
-                            <p className="text-white/50 text-xs uppercase tracking-widest font-medium mb-1">
-                                {t("home.welcome")}
-                            </p>
-                            <h1 className="text-2xl md:text-3xl font-heading font-bold text-white">
-                                {t("home.greeting", { name: displayName })}
-                            </h1>
-                            <p className="text-white/50 text-sm mt-1.5">
-                                {t("home.subGreeting")}
-                            </p>
+        <Panel className="mt-3">
+            <div className="jk-stats">
+                {tiles.map((tile) => (
+                    <Link key={tile.href} href={tile.href} className="no-underline block hover:bg-[rgba(15,76,58,0.035)] transition-colors">
+                        <div className="flex items-baseline justify-between gap-1">
+                            <span className="jk-stat-label">{tile.label}</span>
+                            <span style={{ fontSize: 10.5, fontWeight: 700, color: tile.tone, fontVariantNumeric: "tabular-nums" }}>{tile.pct}%</span>
                         </div>
-                        <div className="hidden md:flex h-14 w-14 rounded-full bg-white/10 border border-white/20 items-center justify-center shrink-0">
-                            <Heart className="h-6 w-6 text-primary fill-primary/40" />
+                        <div className="jk-stat-value" style={{ fontSize: 15 }}>
+                            {tile.value} <span style={{ fontSize: 11, fontWeight: 500, color: JK.ink500 }}>{tile.sub}</span>
                         </div>
-                    </div>
-                </div>
-            </motion.div>
-
-            {/* ── Stats Row ────────────────────────────────────── */}
-            <div className="grid grid-cols-3 gap-3 md:gap-5">
-                {[
-                    {
-                        icon: Wallet,
-                        label: t("home.stat.budget"),
-                        value: totalBudget > 0 ? `RM ${totalBudget.toLocaleString(numLocale, { maximumFractionDigits: 0 })}` : "–",
-                        color: "bg-rose-50 text-rose-500",
-                    },
-                    {
-                        icon: CheckSquare,
-                        label: t("home.stat.tasks"),
-                        value: totalTasks > 0 ? `${completedTasks}/${totalTasks}` : "–",
-                        color: "bg-amber-50 text-amber-500",
-                    },
-                    {
-                        icon: Users,
-                        label: t("home.stat.invites"),
-                        value: totalGuests > 0 ? String(totalGuests) : "–",
-                        color: "bg-sky-50 text-sky-500",
-                    },
-                ].map(({ icon: Icon, label, value, color }) => (
-                    <Card key={label} className="p-4 flex flex-col items-center gap-2 text-center border border-border">
-                        <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${color}`}>
-                            <Icon className="h-5 w-5" />
-                        </div>
-                        <div>
-                            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">{label}</p>
-                            <p className="text-lg font-bold text-foreground leading-tight">{value}</p>
-                        </div>
-                    </Card>
+                        <Meter pct={tile.pct} color={tile.tone} className="mt-1.5" />
+                    </Link>
                 ))}
             </div>
+        </Panel>
+    );
+}
 
-            {/* ── Live Countdown ───────────────────────────────── */}
-            {!eventsLoading && (
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5, delay: 0.1 }}
+// ── Shortcuts to screens without a bottom-nav tab ──────────────
+
+function Shortcuts({ t }: { t: T }) {
+    const items = [
+        { href: "/dashboard/ekad", label: t("nav.ekad"), icon: <Ico.heart size={18} /> },
+        { href: "/dashboard/countdown", label: t("nav.events"), icon: <Ico.clock size={18} /> },
+        { href: "/dashboard/suppliers", label: t("nav.vendors"), icon: <Ico.store size={18} /> },
+        { href: "/dashboard/notes", label: t("nav.notes"), icon: <Ico.note size={18} /> },
+        { href: "/dashboard/activity", label: t("nav.activity"), icon: <Ico.pulse size={18} /> },
+    ];
+    return (
+        <nav aria-label="Pintasan" className="grid grid-cols-5 gap-2 mt-3">
+            {items.map((i) => (
+                <Link
+                    key={i.href}
+                    href={i.href}
+                    className="jk-panel flex flex-col items-center justify-center gap-1 no-underline transition-colors hover:bg-[#F5EBD9]"
+                    style={{ height: 58, color: JK.emerald }}
                 >
-                    {nextEvent ? (
-                        <Card
-                            variant="gradient"
-                            className="p-6 md:p-8 relative overflow-hidden"
-                        >
-                            {/* Shimmer */}
-                            <div className="absolute inset-0 animate-shimmer pointer-events-none" />
+                    {i.icon}
+                    <span className="truncate max-w-full px-1" style={{ fontSize: 11, fontWeight: 600, color: "#3E3625" }}>{i.label}</span>
+                </Link>
+            ))}
+        </nav>
+    );
+}
 
-                            <div className="relative z-10 flex flex-col md:flex-row md:items-center gap-6">
-                                <div className="md:min-w-[200px]">
-                                    <p className="text-white/60 text-xs uppercase tracking-widest font-medium mb-1">
-                                        {t("home.countdownLabel")}
-                                    </p>
-                                    <h2 className="text-xl md:text-2xl font-heading font-bold text-white leading-tight">
-                                        {nextEvent.name}
-                                    </h2>
-                                    {nextEvent.date && (
-                                        <p className="text-white/60 text-sm mt-1">{formatDate(nextEvent.date, lang)}</p>
-                                    )}
-                                </div>
+// ── Next step: smart suggestions based on what's missing ───────
 
-                                <div className="hidden md:block w-px h-16 bg-white/20" />
+type Step = { key: string; title: string; body: string; href: string; icon: keyof typeof Ico; tone: string };
 
-                                <div className="flex items-end gap-2 md:gap-4">
-                                    {(
-                                        [
-                                            { value: timeLeft.days, label: t("home.time.days") },
-                                            { value: timeLeft.hours, label: t("home.time.hours") },
-                                            { value: timeLeft.minutes, label: t("home.time.minutes") },
-                                            { value: timeLeft.seconds, label: t("home.time.seconds") },
-                                        ] as const
-                                    ).map(({ value, label }, i) => (
-                                        <div key={label} className="flex items-end gap-2 md:gap-4">
-                                            <div className="flex flex-col items-center gap-1.5">
-                                                <div className="bg-white/20 backdrop-blur-sm rounded-xl w-14 h-14 md:w-16 md:h-16 flex items-center justify-center border border-white/20">
-                                                    <span className="text-2xl md:text-3xl font-bold font-heading tabular-nums text-white">
-                                                        {String(value).padStart(2, "0")}
-                                                    </span>
-                                                </div>
-                                                <span className="text-[10px] text-white/60 uppercase tracking-wider font-medium">
-                                                    {label}
-                                                </span>
-                                            </div>
-                                            {i < 3 && (
-                                                <span className="text-white/40 text-2xl font-bold pb-6">:</span>
-                                            )}
-                                        </div>
-                                    ))}
-                                </div>
+function useNextSteps(t: T): Step[] {
+    const { events, next } = useNextEvent();
+    const { data: tasks = [], isLoading: tl } = useChecklistTasks();
+    const { data: funds = [], isLoading: fl } = useBudgetFunds();
+    const { data: guests = [], isLoading: gl } = useGuests();
+    const { members, isLoading: wl } = useWedding();
+
+    if (tl || fl || gl || wl) return [];
+
+    const steps: Step[] = [];
+    const solo = members.length <= 1;
+    const hasDate = events.some((e) => e.date);
+    if (solo && next) steps.push({ key: "partner", title: t("home.v2.step.partner.title"), body: t("home.v2.step.partner.body"), href: "/dashboard/settings", icon: "heart", tone: JK.rose });
+    if (!solo && !hasDate) steps.push({ key: "event", title: t("home.v2.step.event.title"), body: t("home.v2.step.event.body"), href: "/dashboard/countdown", icon: "calendar", tone: JK.emerald });
+    if (tasks.length === 0) steps.push({ key: "checklist", title: t("home.v2.step.checklist.title"), body: t("home.v2.step.checklist.body"), href: "/dashboard/checklist", icon: "check", tone: JK.emerald });
+    if (funds.length === 0) steps.push({ key: "fund", title: t("home.v2.step.fund.title"), body: t("home.v2.step.fund.body"), href: "/dashboard/budget", icon: "wallet", tone: JK.goldDeep });
+    if (guests.length === 0) steps.push({ key: "guests", title: t("home.v2.step.guests.title"), body: t("home.v2.step.guests.body"), href: "/dashboard/guests", icon: "users", tone: JK.rose });
+
+    const pending = guests.filter((g) => g.rsvp_status === "pending").length;
+    if (pending > 0) steps.push({ key: "rsvp", title: t("home.v2.step.rsvp.title", { count: pending }), body: t("home.v2.step.rsvp.body"), href: "/dashboard/guests", icon: "users", tone: JK.rose });
+
+    const nextTask = rankTasks(tasks)[0];
+    if (nextTask) steps.push({ key: "task", title: t("home.v2.step.task.title", { title: nextTask.title }), body: t("home.v2.step.task.body"), href: "/dashboard/checklist", icon: "check", tone: JK.emerald });
+
+    if (steps.length === 0) steps.push({ key: "done", title: t("home.v2.step.done.title"), body: t("home.v2.step.done.body"), href: "/dashboard/checklist", icon: "heart", tone: JK.goldDeep });
+    return steps.slice(0, 2);
+}
+
+function NextSteps({ t }: { t: T }) {
+    const steps = useNextSteps(t);
+    if (steps.length === 0) return null;
+    return (
+        <Section title={t("home.v2.nextStep")}>
+            <Panel>
+                {steps.map((s) => {
+                    const I = Ico[s.icon];
+                    return (
+                        <Link key={s.key} href={s.href} className="jk-row">
+                            <span className="jk-glyph" style={{ background: `${s.tone}14`, color: s.tone }}><I size={17} /></span>
+                            <div className="flex-1 min-w-0">
+                                <div className="jk-row-title" style={{ fontWeight: 600 }}>{s.title}</div>
+                                <div className="jk-row-sub">{s.body}</div>
                             </div>
-                        </Card>
-                    ) : (
-                        <Card className="p-6 border-dashed border-2 border-primary/20 flex items-center gap-4 bg-white">
-                            <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                                <span className="text-2xl">💍</span>
-                            </div>
-                            <div>
-                                <p className="font-heading font-semibold text-foreground">{t("home.noUpcoming")}</p>
-                                <p className="text-sm text-muted-foreground">
-                                    {t("home.addDatePrompt")}
-                                </p>
-                            </div>
-                        </Card>
-                    )}
-                </motion.div>
-            )}
+                            <Ico.chevron color={JK.ink300} />
+                        </Link>
+                    );
+                })}
+            </Panel>
+        </Section>
+    );
+}
 
-            {/* ── Events Grid ──────────────────────────────────── */}
-            <section>
-                <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-xl font-heading font-bold text-foreground">{t("home.yourEvents")}</h2>
-                </div>
+// ── Next tasks ─────────────────────────────────────────────────
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {eventsLoading ? (
-                        [0, 1].map((i) => (
-                            <div key={i} className="h-28 rounded-2xl bg-muted animate-pulse" />
-                        ))
-                    ) : (
-                        events.map((event, index) => {
-                            const daysLeft = event.date ? calcDaysLeft(event.date) : null;
-                            const dateLabel = event.date ? formatDate(event.date, lang) : "–";
-                            return (
-                                <motion.div
-                                    key={event.id}
-                                    initial={{ opacity: 0, y: 16 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: index * 0.08 }}
-                                >
-                                    <Card
-                                        variant="songket"
-                                        className="h-full flex flex-col justify-between p-5 group hover:-translate-y-1 transition-transform duration-300"
-                                    >
-                                        <div className="relative z-10 flex justify-between items-start mb-3">
-                                            <h3 className="text-base font-heading font-bold text-foreground">
-                                                {event.name}
-                                            </h3>
-                                            {event.type && (
-                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/10 text-primary border border-primary/20 shrink-0 ml-2">
-                                                    {t(`eventType.${event.type}`)}
-                                                </span>
-                                            )}
-                                        </div>
+const STATUS_DOT: Record<string, string> = { not_yet: "#E8B931", in_progress: "#1F8FB5", settle: "#3FA86A", kiv: "#E27A3F" };
 
-                                        <div className="relative z-10">
-                                            {daysLeft !== null ? (
-                                                <div className="flex items-baseline gap-1.5">
-                                                    <span className="text-3xl font-bold text-primary font-heading">
-                                                        {daysLeft >= 0 ? daysLeft : 0}
-                                                    </span>
-                                                    <span className="text-xs text-muted-foreground font-medium">
-                                                        {daysLeft >= 0 ? t("home.daysLeft") : t("home.daysPassed")}
-                                                    </span>
-                                                </div>
-                                            ) : (
-                                                <p className="text-sm text-muted-foreground">{t("home.dateNotSet")}</p>
-                                            )}
-                                            <p className="text-xs text-muted-foreground mt-1">{dateLabel}</p>
-                                        </div>
-                                    </Card>
-                                </motion.div>
-                            );
-                        })
-                    )}
+function NextTasks({ t }: { t: T }) {
+    const { data: tasks = [] } = useChecklistTasks();
+    const upcoming = rankTasks(tasks).slice(0, 3);
 
-                    {/* Add new event */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 16 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: events.length * 0.08 }}
-                    >
-                        <Card
-                            onClick={() => setDialogOpen(true)}
-                            className="h-full flex flex-col items-center justify-center border-2 border-dashed border-primary/25 hover:border-primary/50 cursor-pointer transition-all group bg-white min-h-[7rem] p-5"
-                        >
-                            <div className="h-12 w-12 rounded-full bg-primary/8 flex items-center justify-center group-hover:bg-primary/15 transition-colors duration-300">
-                                <Plus className="h-6 w-6 text-primary/60 group-hover:text-primary" />
-                            </div>
-                            <p className="mt-3 font-medium text-sm text-muted-foreground group-hover:text-primary transition-colors">
-                                {t("home.addNewEvent")}
-                            </p>
-                        </Card>
-                    </motion.div>
-                </div>
-            </section>
-
-            {/* ── Add Majlis Dialog ─────────────────────────────── */}
-            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle className="font-heading text-xl">{t("home.addEventDialog.title")}</DialogTitle>
-                    </DialogHeader>
-
-                    <div className="space-y-4 py-2">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="event-name">{t("home.addEventDialog.nameLabel")}</Label>
-                            <Input
-                                id="event-name"
-                                placeholder={t("home.addEventDialog.namePlaceholder")}
-                                value={newName}
-                                onChange={(e) => setNewName(e.target.value)}
-                            />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="event-date">{t("home.addEventDialog.dateLabel")}</Label>
-                            <Input
-                                id="event-date"
-                                type="date"
-                                value={newDate}
-                                onChange={(e) => setNewDate(e.target.value)}
-                            />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label>{t("home.addEventDialog.typeLabel")}</Label>
-                            <div className="flex gap-2">
-                                {EVENT_TYPES.map((type) => (
-                                    <button
-                                        key={type}
-                                        type="button"
-                                        onClick={() => setNewType(type)}
-                                        className={`flex-1 py-2.5 rounded-xl text-sm font-medium border transition-all ${
-                                            newType === type
-                                                ? "bg-primary text-white border-primary shadow-rose-sm"
-                                                : "bg-white text-foreground border-border hover:border-primary/40"
-                                        }`}
-                                    >
-                                        {t(`eventType.${type}`)}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
+    return (
+        <Section title={t("home.v2.tasks")} href="/dashboard/checklist" action={t("home.v2.openAll")}>
+            <Panel>
+                {upcoming.length === 0 ? (
+                    <div className="px-3 py-3 text-center" style={{ fontSize: 12.5, color: JK.ink500 }}>
+                        {tasks.length ? t("home.v2.tasksDone") : t("home.v2.tasksEmpty")}
                     </div>
+                ) : (
+                    upcoming.map((task) => (
+                        <Link key={task.id} href="/dashboard/checklist" className="jk-row" style={{ minHeight: 44 }}>
+                            <span className="jk-dot" style={{ background: STATUS_DOT[task.status] ?? "#E8B931" }} />
+                            <div className="flex-1 min-w-0">
+                                <div className="jk-row-title">{task.title}</div>
+                                <div className="jk-row-sub">{t(`home.v2.status.${task.status}`)} · {task.phase}</div>
+                            </div>
+                            {task.is_important && (
+                                <span className="jk-tag" style={{ color: JK.rose, background: JK.roseSoft }}>{t("home.v2.important")}</span>
+                            )}
+                        </Link>
+                    ))
+                )}
+            </Panel>
+        </Section>
+    );
+}
 
-                    <DialogFooter className="gap-2">
-                        <Button
-                            variant="ghost"
-                            onClick={() => setDialogOpen(false)}
-                            disabled={addEvent.isPending}
+// ── Upcoming events strip ──────────────────────────────────────
+
+const EVENT_TONE: Record<string, string> = { Nikah: "#0F4C3A", Tunang: "#7A1F1F", Resepsi: "#9A7B2A" };
+
+function UpcomingEvents({ t, lang }: { t: T; lang: "ms" | "en" }) {
+    const { events } = useNextEvent();
+    const sorted = useMemo(
+        () => [...events].sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999")),
+        [events],
+    );
+    if (sorted.length === 0) return null;
+
+    return (
+        <Section title={t("home.v2.upcoming")} href="/dashboard/countdown" action={t("home.v2.seeAll")}>
+            <div className="jk-chips" style={{ gap: 8, scrollSnapType: "x mandatory" }}>
+                {sorted.map((e) => {
+                    const left = e.date ? calcDaysLeft(e.date) : null;
+                    const tone = EVENT_TONE[e.type ?? ""] ?? "#3E3625";
+                    return (
+                        <Link
+                            key={e.id}
+                            href="/dashboard/countdown"
+                            className="jk-panel flex items-center gap-2.5 no-underline"
+                            style={{ flex: "0 0 auto", minWidth: 168, padding: "8px 12px 8px 8px", scrollSnapAlign: "start" }}
                         >
-                            {t("common.cancel")}
-                        </Button>
-                        <Button
-                            onClick={handleAddEvent}
-                            disabled={addEvent.isPending}
+                            <span
+                                className="flex flex-col items-center justify-center rounded-lg"
+                                style={{ width: 42, height: 42, background: tone, color: JK.cream, flexShrink: 0 }}
+                            >
+                                {left === null ? (
+                                    <span style={{ fontSize: 16, fontWeight: 700 }}>–</span>
+                                ) : left < 0 ? (
+                                    <Ico.tick size={16} color={JK.cream} />
+                                ) : (
+                                    <>
+                                        <span style={{ fontSize: 15, fontWeight: 700, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{left}</span>
+                                        <span style={{ fontSize: 8.5, letterSpacing: 0.4, textTransform: "uppercase", opacity: 0.8, marginTop: 1 }}>{t("home.daysLeft").split(" ")[0]}</span>
+                                    </>
+                                )}
+                            </span>
+                            <span className="min-w-0">
+                                <span className="block truncate font-heading italic font-semibold" style={{ fontSize: 16, color: JK.ink, lineHeight: 1.15 }}>{e.name}</span>
+                                <span className="block truncate" style={{ fontSize: 11, color: JK.ink500 }}>
+                                    {left !== null && left < 0 ? t("home.v2.done") : e.date ? formatDate(e.date, lang) : t("home.dateNotSet")}
+                                </span>
+                            </span>
+                        </Link>
+                    );
+                })}
+            </div>
+        </Section>
+    );
+}
+
+// ── Partner row ────────────────────────────────────────────────
+
+function PartnerRow({ t }: { t: T }) {
+    const { user } = useUser();
+    const { members, inviteCode, isLoading } = useWedding();
+    const { next, isLoading: el } = useNextEvent();
+    if (isLoading || el) return null;
+    const together = members.length > 1;
+    if (!together && !next) return null; // the hero is already the invite
+    const others = members.filter((m) => m.user_id !== user?.id);
+
+    return (
+        <Panel className="mt-3">
+            <Link href="/dashboard/settings" className="jk-row">
+                <span className="flex flex-shrink-0">
+                    {(together ? members.slice(0, 3) : members.slice(0, 1)).map((m, i) => (
+                        <span
+                            key={m.user_id}
+                            className="flex items-center justify-center overflow-hidden rounded-full font-heading font-semibold"
+                            style={{ width: 30, height: 30, marginLeft: i ? -9 : 0, border: `2px solid #FFFDF8`, background: JK.emerald, color: JK.cream, fontSize: 13 }}
                         >
-                            {addEvent.isPending ? t("common.saving") : t("home.addEventDialog.save")}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-        </div>
+                            {m.avatar_url
+                                // eslint-disable-next-line @next/next/no-img-element
+                                ? <img src={m.avatar_url} alt="" className="h-full w-full object-cover" />
+                                : (m.full_name ?? "?")[0]?.toUpperCase()}
+                        </span>
+                    ))}
+                </span>
+                <div className="flex-1 min-w-0">
+                    <div className="jk-row-title" style={{ fontWeight: 600 }}>
+                        {together ? t("home.v2.partner.together") : t("home.v2.partner.inviteTitle")}
+                    </div>
+                    <div className="jk-row-sub">
+                        {together
+                            ? `${others.map((m) => m.full_name ?? "?").join(", ")} · ${t("home.v2.partner.togetherBody")}`
+                            : t("home.v2.partner.inviteBody", { code: inviteCode ?? "------" })}
+                    </div>
+                </div>
+                {together ? <Ico.chevron color={JK.ink300} /> : <span className="jk-btn jk-btn-ghost jk-btn-sm">{t("home.v2.partner.invite")}</span>}
+            </Link>
+        </Panel>
+    );
+}
+
+// ── Page ───────────────────────────────────────────────────────
+
+export default function DashboardPage() {
+    const { t, lang } = useLanguage();
+    const tt = t as T;
+    return (
+        <Page>
+            <Hero t={tt} lang={lang} />
+            <Progress t={tt} />
+            <Shortcuts t={tt} />
+            <NextSteps t={tt} />
+            <NextTasks t={tt} />
+            <UpcomingEvents t={tt} lang={lang} />
+            <PartnerRow t={tt} />
+        </Page>
     );
 }

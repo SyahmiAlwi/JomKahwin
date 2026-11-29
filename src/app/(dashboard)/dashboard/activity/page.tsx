@@ -2,34 +2,22 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "framer-motion";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Activity, ChevronDown } from "lucide-react";
 import { useWedding } from "@/components/providers/wedding-provider";
 import { createClient } from "@/lib/supabase/client";
 import { type ActivityLogRow, timeAgo } from "@/lib/activity-log";
 import { useT } from "@/lib/i18n/language-context";
 import { TRANSLATIONS } from "@/lib/i18n/translations";
+import { Page, PageHeader, Panel, Empty, Skeleton, Ico, JK } from "@/components/ui/jk";
 
 const PAGE_SIZE = 20;
 
-const ENTITY_ICONS: Record<string, string> = {
-  event: "📅",
-  guest: "👥",
-  checklist: "✅",
-  budget: "💰",
-  vendor: "🏪",
-  timetable: "🕐",
-};
-
-const ENTITY_COLORS: Record<string, string> = {
-  event: "bg-rose-100 text-rose-700",
-  guest: "bg-blue-100 text-blue-700",
-  checklist: "bg-green-100 text-green-700",
-  budget: "bg-amber-100 text-amber-700",
-  vendor: "bg-purple-100 text-purple-700",
-  timetable: "bg-sky-100 text-sky-700",
+const ENTITY: Record<string, { tone: string; icon: keyof typeof Ico }> = {
+  event:     { tone: "#7A1F1F", icon: "calendar" },
+  guest:     { tone: "#1F5E7A", icon: "users" },
+  checklist: { tone: "#1F6B3D", icon: "check" },
+  budget:    { tone: "#9A7B2A", icon: "wallet" },
+  vendor:    { tone: "#6B3A7A", icon: "store" },
+  timetable: { tone: "#0F4C3A", icon: "clock" },
 };
 
 // Maps legacy Malay action strings (stored in existing rows) to i18n keys so
@@ -49,12 +37,10 @@ const LEGACY_ACTION_MAP: Record<string, string> = {
 
 function resolveAction(raw: string, t: ReturnType<typeof useT>): string {
   if (!raw) return "";
-  // Already a key? (e.g. "act.event.add", "event.add")
   const maybeKey = raw.startsWith("act.") ? raw : `act.${raw}`;
   if (TRANSLATIONS.en[maybeKey] || TRANSLATIONS.ms[maybeKey]) {
     return t(maybeKey);
   }
-  // Legacy Malay: checklist status changes carry a label embedded
   if (raw.startsWith("Tukar status →")) {
     const label = raw.replace("Tukar status →", "").trim();
     return t("act.checklist.statusTo", { label });
@@ -90,130 +76,65 @@ export default function ActivityPage() {
   const visible = activities.slice(0, visibleCount);
   const hasMore = activities.length > visibleCount;
 
-  const getMember = (userId: string) =>
-    members.find((m) => m.user_id === userId);
+  const getMember = (userId: string) => members.find((m) => m.user_id === userId);
 
-  if (weddingLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-      </div>
-    );
-  }
+  if (weddingLoading || activitiesLoading) return <Skeleton rows={6} />;
 
   return (
-    <div className="space-y-8 pb-24">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-heading font-bold text-foreground">{t("activity.title")}</h1>
-          <p className="text-muted-foreground text-sm">{t("activity.subtitle")}</p>
-        </div>
-      </div>
+    <Page>
+      <PageHeader
+        back="/dashboard"
+        title={t("activity.title")}
+        meta={activities.length ? `${activities.length} ${t("activity.totalActivity").toLowerCase()}` : t("activity.subtitle")}
+      />
 
-      {/* Summary card */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-      >
-        <Card
-          variant="gradient"
-          className="p-6 border-none shadow-xl shadow-primary/10 relative overflow-hidden"
-        >
-          <Activity className="absolute right-6 top-6 h-24 w-24 text-white/10" />
-          <div className="relative z-10 flex items-center gap-4">
-            <div className="h-12 w-12 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
-              <Activity className="h-6 w-6 text-white" />
-            </div>
-            <div>
-              <p className="text-white/70 text-sm uppercase tracking-widest font-medium">{t("activity.totalActivity")}</p>
-              <h2 className="text-4xl font-bold text-white font-heading">{activities.length}</h2>
-            </div>
-          </div>
-        </Card>
-      </motion.div>
-
-      {/* Activity list */}
-      {activitiesLoading ? (
-        <div className="space-y-3">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-16 rounded-2xl bg-muted/50 animate-pulse" />
-          ))}
-        </div>
-      ) : activities.length === 0 ? (
-        <Card className="p-12 text-center border-dashed border-2 border-border/50">
-          <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
-            <Activity className="h-8 w-8 text-primary" />
-          </div>
-          <h3 className="text-xl font-heading font-bold text-foreground mb-2">{t("activity.emptyTitle")}</h3>
-          <p className="text-muted-foreground text-sm max-w-sm mx-auto">
-            {t("activity.emptyBody")}
-          </p>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {visible.map((activity, index) => {
+      <Panel>
+        {activities.length === 0 ? (
+          <Empty title={t("activity.emptyTitle")} body={t("activity.emptyBody")} />
+        ) : (
+          visible.map((activity) => {
             const member = getMember(activity.user_id);
             const name = member?.full_name ?? t("common.user");
-            const initial = name.charAt(0).toUpperCase();
-            const entityIcon = ENTITY_ICONS[activity.entity_type] ?? "📋";
-            const entityColor = ENTITY_COLORS[activity.entity_type] ?? "bg-muted text-muted-foreground";
-            const actionLabel = resolveAction(activity.action, t);
-
+            const ent = ENTITY[activity.entity_type] ?? { tone: JK.ink500, icon: "pulse" as const };
+            const I = Ico[ent.icon];
             return (
-              <motion.div
-                key={activity.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.04 }}
-              >
-                <Card className="p-4 flex items-center gap-4 border-border bg-white hover:shadow-md transition-shadow">
-                  {/* Avatar */}
-                  <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-sm shrink-0 overflow-hidden">
-                    {member?.avatar_url ? (
-                      <img
-                        src={member.avatar_url}
-                        alt={name}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      initial
-                    )}
-                  </div>
-
-                  {/* Content */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 mb-0.5">
-                      <span className="font-semibold text-foreground text-sm truncate">{name}</span>
-                      <span className="text-muted-foreground text-sm">{actionLabel}</span>
-                      {activity.entity_name && (
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${entityColor}`}>
-                          {entityIcon} {activity.entity_name}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-muted-foreground">{timeAgo(activity.created_at, t)}</p>
-                  </div>
-                </Card>
-              </motion.div>
+              <div key={activity.id} className="jk-row" style={{ alignItems: "flex-start", paddingTop: 9, paddingBottom: 9 }}>
+                <span className="relative flex-shrink-0" style={{ width: 30, height: 30 }}>
+                  <span
+                    className="flex items-center justify-center overflow-hidden rounded-full font-semibold"
+                    style={{ width: 30, height: 30, background: JK.emeraldSoft, color: JK.emerald, fontSize: 12 }}
+                  >
+                    {member?.avatar_url
+                      // eslint-disable-next-line @next/next/no-img-element
+                      ? <img src={member.avatar_url} alt="" className="h-full w-full object-cover" />
+                      : name.charAt(0).toUpperCase()}
+                  </span>
+                  <span
+                    className="absolute flex items-center justify-center rounded-full"
+                    style={{ right: -3, bottom: -3, width: 16, height: 16, background: ent.tone, color: JK.cream, boxShadow: "0 0 0 2px #FFFDF8" }}
+                    aria-hidden
+                  >
+                    <I size={9} sw={2.4} />
+                  </span>
+                </span>
+                <div className="flex-1 min-w-0" style={{ fontSize: 13, lineHeight: 1.4, color: "#3E3625" }}>
+                  <span style={{ fontWeight: 600, color: JK.ink }}>{name}</span>{" "}
+                  {resolveAction(activity.action, t)}
+                  {activity.entity_name && <span style={{ fontWeight: 600, color: ent.tone }}> {activity.entity_name}</span>}
+                </div>
+                <span style={{ fontSize: 11, color: JK.ink300, whiteSpace: "nowrap", paddingTop: 2 }}>{timeAgo(activity.created_at, t)}</span>
+              </div>
             );
-          })}
+          })
+        )}
+      </Panel>
 
-          {hasMore && (
-            <div className="flex justify-center pt-2">
-              <Button
-                variant="outline"
-                onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-                className="border-border/50 hover:border-primary/30 hover:bg-primary/5 gap-2"
-              >
-                <ChevronDown className="h-4 w-4" />
-                {t("activity.loadMore", { count: activities.length - visibleCount })}
-              </Button>
-            </div>
-          )}
-        </div>
+      {hasMore && (
+        <button className="jk-btn jk-btn-ghost jk-btn-block mt-2" onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}>
+          <Ico.down size={15} />
+          {t("activity.loadMore", { count: activities.length - visibleCount })}
+        </button>
       )}
-    </div>
+    </Page>
   );
 }

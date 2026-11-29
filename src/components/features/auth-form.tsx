@@ -92,10 +92,10 @@ export function AuthForm() {
   };
 
   return (
-    <div className="w-full flex flex-col gap-6">
+    <div className="w-full flex flex-col gap-4">
       <div>
-        <h2 className="font-heading text-2xl font-bold text-foreground">{headings[mode].title}</h2>
-        <p className="text-sm text-muted-foreground mt-1">{headings[mode].subtitle}</p>
+        <h2 className="font-heading italic font-semibold text-[23px] leading-tight text-primary">{headings[mode].title}</h2>
+        <p className="text-[13px] text-muted-foreground mt-0.5">{headings[mode].subtitle}</p>
       </div>
 
       <Button
@@ -122,7 +122,7 @@ export function AuthForm() {
         <div className="flex-1 h-px bg-border" />
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
 
         {mode === "register" && (
           <div className="flex flex-col gap-1.5">
@@ -183,6 +183,7 @@ export function AuthForm() {
                 onClick={() => setShowPassword(v => !v)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 tabIndex={-1}
+                aria-label={showPassword ? "Sembunyi kata laluan" : "Tunjuk kata laluan"}
               >
                 {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>

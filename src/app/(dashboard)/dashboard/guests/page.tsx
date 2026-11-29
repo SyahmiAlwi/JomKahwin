@@ -1,902 +1,367 @@
 "use client";
 
-import { type ComponentType, useMemo, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { useMemo, useState } from "react";
 import { Dialog } from "@/components/ui/custom-dialog";
 import { useToast } from "@/components/ui/use-toast";
-import {
-  Search,
-  Plus,
-  MessageCircle,
-  Phone,
-  Users,
-  User,
-  Heart,
-  Briefcase,
-  UserPlus,
-  Settings,
-  Trash2,
-  Edit2,
-  Palette,
-  Star,
-  Home,
-} from "lucide-react";
 import {
   useGuests,
   useAddGuest,
   useUpdateGuest,
   useDeleteGuest,
-  useUpdateGroup,
-  useMoveGuests,
+  type DbGuest,
 } from "@/lib/supabase/queries/guests";
 import { useWedding } from "@/components/providers/wedding-provider";
 import { useUser } from "@/components/providers/user-provider";
 import { createClient } from "@/lib/supabase/client";
 import { logActivity } from "@/lib/activity-log";
-import { useT } from "@/lib/i18n/language-context";
-
-// ── Types ─────────────────────────────────────────────────────
-
-type LucideIcon = ComponentType<{ size?: number; className?: string }>;
-
-type Guest = {
-  id: string;
-  name: string;
-  relation: string;
-  group: string;
-  rsvp: "hadir" | "tidak" | "pending";
-  pax: number;
-  phone: string;
-};
-
-type Group = {
-  id: string;
-  label: string;
-  icon: LucideIcon;
-  color: string;
-};
+import { Page, PageHeader, AddButton, Panel, Stats, Field, Empty, Skeleton, Ico, JK } from "@/components/ui/jk";
+import { RsvpShareDialog, WaIcon } from "@/components/features/rsvp-share-dialog";
+import { formatDateMY } from "@/lib/supabase/queries/events";
+import { useRsvpSettings, rsvpUrl, waLink, inviteMessage, type RsvpSettings } from "@/lib/supabase/queries/rsvp";
 
 // ── Constants ─────────────────────────────────────────────────
 
-const DEFAULT_GROUPS: Group[] = [
-  { id: "Keluarga Lelaki", label: "Keluarga L", icon: User, color: "text-blue-600 bg-blue-100 border-blue-200" },
-  { id: "Keluarga Perempuan", label: "Keluarga P", icon: Heart, color: "text-pink-600 bg-pink-100 border-pink-200" },
-  { id: "Kawan", label: "Kawan", icon: Users, color: "text-purple-600 bg-purple-100 border-purple-200" },
-  { id: "Rakan Kerja", label: "Rakan Kerja", icon: Briefcase, color: "text-amber-600 bg-amber-100 border-amber-200" },
-];
+type GroupId = "Keluarga Lelaki" | "Keluarga Perempuan" | "Kawan" | "Rakan Kerja" | "RSVP Online";
 
-const COLOR_PRESETS = [
-  { name: "Blue", class: "text-blue-600 bg-blue-100 border-blue-200" },
-  { name: "Pink", class: "text-pink-600 bg-pink-100 border-pink-200" },
-  { name: "Purple", class: "text-purple-600 bg-purple-100 border-purple-200" },
-  { name: "Amber", class: "text-amber-600 bg-amber-100 border-amber-200" },
-  { name: "Green", class: "text-green-600 bg-green-100 border-green-200" },
-  { name: "Teal", class: "text-teal-600 bg-teal-100 border-teal-200" },
-  { name: "Rose", class: "text-rose-600 bg-rose-100 border-rose-200" },
-  { name: "Indigo", class: "text-indigo-600 bg-indigo-100 border-indigo-200" },
-];
-
-const ICON_PRESETS = [
-  { name: "Users", icon: Users },
-  { name: "User", icon: User },
-  { name: "Heart", icon: Heart },
-  { name: "Briefcase", icon: Briefcase },
-  { name: "Star", icon: Star },
-  { name: "Home", icon: Home },
-];
-
-/** Map well-known group names to icons; fallback to Users. */
-const GROUP_ICON_MAP: Record<string, LucideIcon> = {
-  "Keluarga Lelaki": User,
-  "Keluarga Perempuan": Heart,
-  "Kawan": Users,
-  "Rakan Kerja": Briefcase,
+const GROUP_CONFIG: Record<GroupId, { label: string; tone: string }> = {
+  "Keluarga Lelaki":    { label: "Keluarga L",  tone: "#0F4C3A" },
+  "Keluarga Perempuan": { label: "Keluarga P",  tone: "#7A1F1F" },
+  "Kawan":              { label: "Kawan",       tone: "#1A6650" },
+  "Rakan Kerja":        { label: "Rakan Kerja", tone: "#9A7B2A" },
+  "RSVP Online":        { label: "RSVP Online", tone: "#5B6B8C" },
 };
-function getGroupIcon(name: string): LucideIcon {
-  return GROUP_ICON_MAP[name] ?? Users;
+
+/** Groups a couple can pick when adding a guest by hand. */
+const GROUPS: GroupId[] = ["Keluarga Lelaki", "Keluarga Perempuan", "Kawan", "Rakan Kerja"];
+/** Groups shown in the list; "RSVP Online" is filled by guests replying via the open link. */
+const LIST_GROUPS: GroupId[] = [...GROUPS, "RSVP Online"];
+
+const RSVP: { key: DbGuest["rsvp_status"]; label: string; color: string; icon: React.ReactNode }[] = [
+  { key: "hadir", label: "Hadir", color: "#0F4C3A", icon: <path d="M5 12l5 5L20 7" /> },
+  { key: "tidak", label: "Tidak hadir", color: "#7A1F1F", icon: <path d="M6 6l12 12M18 6L6 18" /> },
+  { key: "pending", label: "Belum jawab", color: "#9A7B2A", icon: <><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4" /><path d="M12 17.5h.01" /></> },
+];
+
+// ── RSVP segmented control ───────────────────────────────────
+
+function RsvpToggle({ value, onChange, name }: { value: string; onChange: (v: string) => void; name: string }) {
+  return (
+    <div role="radiogroup" aria-label={`RSVP ${name}`} className="flex flex-shrink-0 overflow-hidden rounded-lg" style={{ border: "1px solid rgba(15,76,58,0.14)" }}>
+      {RSVP.map((o, i) => {
+        const on = value === o.key;
+        return (
+          <button
+            key={o.key}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            aria-label={o.label}
+            title={o.label}
+            onClick={() => onChange(o.key)}
+            className="flex items-center justify-center cursor-pointer transition-colors"
+            style={{
+              width: 30, height: 28, border: 0,
+              borderLeft: i ? "1px solid rgba(15,76,58,0.10)" : 0,
+              background: on ? o.color : "transparent",
+              color: on ? JK.cream : o.color,
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{o.icon}</svg>
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
-// ── Component ─────────────────────────────────────────────────
+// ── Guest row ────────────────────────────────────────────────
 
-export default function GuestListPage() {
-  const { weddingId, isLoading: weddingLoading } = useWedding();
-  const { user } = useUser();
-  const t = useT();
-  const [searchTerm, setSearchTerm] = useState("");
-
-  // groups: start from defaults; updated when DB guests load
-  const [localGroups, setLocalGroups] = useState<Group[]>(DEFAULT_GROUPS);
-
-  // DB hooks
-  const { data: dbGuests = [] } = useGuests();
-  const addGuestMutation = useAddGuest();
-  const updateGuestMutation = useUpdateGuest();
-  const deleteGuestMutation = useDeleteGuest();
-  const updateGroupMutation = useUpdateGroup();
-  const moveGuestsMutation = useMoveGuests();
-
-  // Derive groups from DB and merge with local state (preserves ordering + icons)
-  const groups = useMemo<Group[]>(() => {
-    if (!dbGuests.length) return localGroups;
-
-    const dbGroupMap = new Map<string, Group>();
-    dbGuests.forEach((g) => {
-      if (g.group_name && !dbGroupMap.has(g.group_name)) {
-        dbGroupMap.set(g.group_name, {
-          id: g.group_name,
-          label: g.group_name,
-          icon: getGroupIcon(g.group_name),
-          color: g.group_color ?? DEFAULT_GROUPS[0].color,
-        });
-      }
-    });
-
-    // Update existing local groups with DB color, append any new DB-only groups
-    const merged = localGroups.map((g) => {
-      const dbG = dbGroupMap.get(g.id);
-      return dbG ? { ...g, color: dbG.color } : g;
-    });
-    dbGroupMap.forEach((dbG, id) => {
-      if (!merged.find((g) => g.id === id)) merged.push(dbG);
-    });
-    return merged;
-  }, [dbGuests, localGroups]);
-
-  // Map DB rows to UI Guest shape
-  const guests = useMemo<Guest[]>(
-    () =>
-      dbGuests.map((g) => ({
-        id: g.id,
-        name: g.name,
-        relation: g.relation ?? "-",
-        group: g.group_name ?? (groups[0]?.id ?? ""),
-        rsvp: g.rsvp_status,
-        pax: g.pax,
-        phone: g.phone ?? "",
-      })),
-    [dbGuests, groups]
-  );
-
-  // Dialog states
-  const [isAddGuestOpen, setIsAddGuestOpen] = useState(false);
-  const [isEditGuestOpen, setIsEditGuestOpen] = useState(false);
-  const [isManageGroupsOpen, setIsManageGroupsOpen] = useState(false);
-
-  // Form states
-  const [newGuest, setNewGuest] = useState<Partial<Guest>>({
-    name: "", relation: "", phone: "", pax: 1, group: "",
-  });
-  const [editingGuest, setEditingGuest] = useState<Guest | null>(null);
-  const [editingGroup, setEditingGroup] = useState<Partial<Group> | null>(null);
-
-  const { toast } = useToast();
-
-  // ── Computed stats ───────────────────────────────────────────
-
-  const filteredGuests = guests.filter((g) =>
-    g.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  const totalPax = guests.reduce((acc, g) => acc + (g.rsvp === "hadir" ? g.pax : 0), 0);
-  const totalGuests = guests.length;
-
-  const groupStats = groups.map((group) => {
-    const gList = guests.filter((g) => g.group === group.id);
-    const pax = gList.reduce((acc, g) => acc + (g.rsvp === "hadir" ? g.pax : 0), 0);
-    return { ...group, count: pax, totalContacts: gList.length };
-  });
-
-  // ── Guest handlers ───────────────────────────────────────────
-
-  const handleAddGuest = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const selectedGroup =
-      groups.find((g) => g.id === (newGuest.group || groups[0]?.id)) ?? groups[0];
-    const guestName = newGuest.name || t("sidebar.guest");
-    try {
-      await addGuestMutation.mutateAsync({
-        name: guestName,
-        relation: newGuest.relation || "-",
-        phone: newGuest.phone || "",
-        group_name: selectedGroup?.id ?? "Lain-lain",
-        group_color: selectedGroup?.color ?? DEFAULT_GROUPS[0].color,
-        pax: Number(newGuest.pax) || 1,
-      });
-      toast({ title: t("common.success"), description: t("guests.added"), variant: "success" });
-      setNewGuest({ name: "", relation: "", phone: "", pax: 1, group: "" });
-      setIsAddGuestOpen(false);
-      if (weddingId && user) {
-        const supabase = createClient();
-        await logActivity({ supabase, weddingId, userId: user.id, action: "guest.add", entityType: "guest", entityName: guestName });
-      }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : t("common.error");
-      toast({ title: t("common.error"), description: msg, variant: "error" });
-    }
-  };
-
-  const handleUpdateGuest = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingGuest) return;
-    const selectedGroup = groups.find((g) => g.id === editingGuest.group) ?? groups[0];
-    try {
-      await updateGuestMutation.mutateAsync({
-        id: editingGuest.id,
-        name: editingGuest.name,
-        relation: editingGuest.relation,
-        phone: editingGuest.phone,
-        group_name: editingGuest.group,
-        group_color: selectedGroup?.color,
-        pax: editingGuest.pax,
-        rsvp_status: editingGuest.rsvp,
-      });
-      toast({ title: t("common.updated"), description: t("guests.updated"), variant: "success" });
-      if (weddingId && user) {
-        const supabase = createClient();
-        await logActivity({ supabase, weddingId, userId: user.id, action: "guest.update", entityType: "guest", entityName: editingGuest.name });
-      }
-      setEditingGuest(null);
-      setIsEditGuestOpen(false);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : t("common.error");
-      toast({ title: t("common.error"), description: msg, variant: "error" });
-    }
-  };
-
-  const handleDeleteGuest = async (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
-    const guestToDelete = guests.find(g => g.id === id);
-    try {
-      await deleteGuestMutation.mutateAsync(id);
-      toast({ title: t("common.deleted"), description: t("guests.deleted"), variant: "default" });
-      if (weddingId && user) {
-        const supabase = createClient();
-        await logActivity({ supabase, weddingId, userId: user.id, action: "guest.delete", entityType: "guest", entityName: guestToDelete?.name });
-      }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : t("common.error");
-      toast({ title: t("common.error"), description: msg, variant: "error" });
-    }
-  };
-
-  const openEditGuest = (e: React.MouseEvent, guest: Guest) => {
-    e.stopPropagation();
-    setEditingGuest({ ...guest });
-    setIsEditGuestOpen(true);
-  };
-
-  const handleRsvpToggle = async (e: React.MouseEvent, guestId: string, currentRsvp: Guest["rsvp"]) => {
-    e.stopPropagation();
-    const cycle: Record<Guest["rsvp"], Guest["rsvp"]> = {
-      pending: "hadir",
-      hadir: "tidak",
-      tidak: "pending",
-    };
-    try {
-      await updateGuestMutation.mutateAsync({ id: guestId, rsvp_status: cycle[currentRsvp] });
-    } catch (err: unknown) {
-      toast({ title: t("common.error"), description: err instanceof Error ? err.message : t("common.tryAgain"), variant: "error" });
-    }
-  };
-
-  // ── Group handlers ───────────────────────────────────────────
-
-  const handleSaveGroup = async () => {
-    if (!editingGroup?.label) return;
-
-    const existing = groups.find((g) => g.id === editingGroup.id);
-    if (existing) {
-      // Edit existing group — bulk-update all guests in it
-      try {
-        await updateGroupMutation.mutateAsync({
-          oldName: editingGroup.id as string,
-          newName: editingGroup.label,
-          newColor: editingGroup.color ?? "",
-        });
-        // Keep local groups in sync (id changes if the group was renamed)
-        setLocalGroups((prev) =>
-          prev.map((g) =>
-            g.id === editingGroup.id
-              ? { ...g, id: editingGroup.label!, label: editingGroup.label!, color: editingGroup.color ?? g.color, icon: editingGroup.icon ?? g.icon }
-              : g
-          )
-        );
-        toast({ title: t("common.updated"), description: t("guests.groupUpdated"), variant: "success" });
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : t("common.error");
-        toast({ title: t("common.error"), description: msg, variant: "error" });
-      }
-    } else {
-      // New group — stored locally until first guest is added to it
-      const newGroup: Group = {
-        id: editingGroup.label,
-        label: editingGroup.label,
-        icon: editingGroup.icon ?? Users,
-        color: editingGroup.color ?? COLOR_PRESETS[0].class,
-      };
-      setLocalGroups((prev) => [...prev, newGroup]);
-      toast({ title: t("common.success"), description: t("guests.groupAdded"), variant: "success" });
-    }
-    setEditingGroup(null);
-  };
-
-  const handleDeleteGroup = async (id: string) => {
-    if (groups.length <= 1) {
-      toast({
-        title: t("common.error"),
-        description: t("guests.mustHaveOneGroup"),
-        variant: "error",
-      });
-      return;
-    }
-    const fallback = groups.find((g) => g.id !== id);
-    if (!fallback) return;
-
-    try {
-      await moveGuestsMutation.mutateAsync({
-        fromGroup: id,
-        toGroup: fallback.id,
-        toColor: fallback.color,
-      });
-      setLocalGroups((prev) => prev.filter((g) => g.id !== id));
-      toast({ title: t("common.deleted"), description: t("guests.groupDeleted"), variant: "default" });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : t("common.error");
-      toast({ title: t("common.error"), description: msg, variant: "error" });
-    }
-  };
-
-  // Resolves a group's display label, preferring translations for canonical
-  // default groups (e.g. "Keluarga Lelaki") while falling back to the raw name.
-  const groupLabel = (g: Group) => {
-    const key = `group.${g.id}`;
-    const translated = t(key);
-    return translated === key ? g.label : translated;
-  };
-
-  // ── Render ───────────────────────────────────────────────────
-
-  if (weddingLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-      </div>
-    );
-  }
+function GuestRow({ guest, tone, rsvp, onRsvpChange, onDelete }: {
+  guest: DbGuest;
+  tone: string;
+  rsvp: RsvpSettings | undefined;
+  onRsvpChange: (id: string, v: string) => void;
+  onDelete: (id: string) => void;
+}) {
+  const initials = guest.name.split(" ").map((s: string) => s[0]).slice(0, 2).join("").toUpperCase();
+  const inviteHref =
+    rsvp?.rsvp_enabled && guest.rsvp_token
+      ? waLink(
+          inviteMessage({
+            settings: rsvp,
+            url: rsvpUrl(rsvp.rsvp_code, guest.rsvp_token),
+            guestName: guest.name,
+            dateLabel: rsvp.rsvp_date ? formatDateMY(rsvp.rsvp_date) : null,
+          }),
+          guest.phone,
+        )
+      : null;
 
   return (
-    <div className="space-y-8 pb-24">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-heading font-bold text-foreground">{t("guests.title")}</h1>
-          <p className="text-muted-foreground text-sm">{t("guests.subtitle")}</p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            onClick={() => setIsAddGuestOpen(true)}
-            className="rounded-full px-6"
-          >
-            <UserPlus className="h-5 w-5 mr-2" />
-            {t("guests.addButton")}
-          </Button>
-        </div>
-      </div>
-
-      {/* Main Stats - Total Pax */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        onClick={() => setIsManageGroupsOpen(true)}
-        className="cursor-pointer group"
+    <div className="jk-row" style={{ paddingRight: 4 }}>
+      <span
+        className="flex items-center justify-center rounded-full flex-shrink-0"
+        style={{ width: 30, height: 30, background: `${tone}18`, color: tone, fontSize: 11.5, fontWeight: 700 }}
+        aria-hidden
       >
-        <Card
-          variant="gradient"
-          className="p-8 text-white relative overflow-hidden border-none shadow-xl group-hover:shadow-2xl transition-all group-hover:scale-[1.01]"
-        >
-          <div className="relative z-10">
-            <p className="text-white/80 font-medium mb-2 flex items-center gap-2">
-              {t("guests.heroLabel")}
-              <Settings className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity" />
-            </p>
-            <h2 className="text-5xl font-bold tracking-tight">
-              {totalPax}{" "}
-              <span className="text-2xl opacity-60 font-normal">{t("guests.contactCount", { total: totalGuests })}</span>
-            </h2>
-            <div className="mt-4 flex gap-2">
-              <div className="bg-white/20 backdrop-blur-sm px-3 py-1 rounded-full text-sm font-medium border border-white/10">
-                {t("guests.chipTotalConfirmed")}
-              </div>
-            </div>
+        {initials}
+      </span>
+      <div className="flex-1 min-w-0">
+        <div className="jk-row-title">{guest.name}</div>
+        <div className="jk-row-sub">
+          <span className="jk-num" style={{ color: JK.ink500 }}>{guest.pax} pax</span>
+          {guest.relation ? ` · ${guest.relation}` : ""}
+          {guest.rsvp_responded_at ? <span style={{ color: JK.emerald }}> · jawab online</span> : null}
+        </div>
+        {guest.rsvp_message && (
+          <div className="mt-0.5 truncate text-[12px] italic" style={{ color: JK.ink500 }} title={guest.rsvp_message}>
+            “{guest.rsvp_message}”
           </div>
-          <div className="absolute right-0 top-0 h-full w-1/3 bg-white/10 -skew-x-12 translate-x-12" />
-        </Card>
-      </motion.div>
-
-      {/* Group Summaries */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <AnimatePresence>
-          {groupStats.map((stat, index) => (
-            <motion.div
-              key={stat.id}
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              transition={{ duration: 0.2 }}
-              onClick={() => setIsManageGroupsOpen(true)}
-              className="cursor-pointer"
-            >
-              <Card
-                className={`p-4 border ${stat.color.replace("text-", "border-").split(" ")[2]} bg-white hover:shadow-lg transition-all h-full hover:scale-[1.02]`}
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <div className={`p-2 rounded-lg ${stat.color} bg-opacity-10`}>
-                    <stat.icon className={`h-5 w-5 ${stat.color.split(" ")[0]}`} />
-                  </div>
-                  <span className="text-xs font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
-                    {stat.totalContacts}
-                  </span>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground font-medium truncate mb-0.5">
-                    {groupLabel(stat)}
-                  </p>
-                  <p className={`text-2xl font-bold ${stat.color.split(" ")[0]}`}>
-                    {stat.count}
-                    <span className="text-xs text-muted-foreground ml-1 font-medium">{t("guests.pax").toLowerCase()}</span>
-                  </p>
-                </div>
-              </Card>
-            </motion.div>
-          ))}
-        </AnimatePresence>
+        )}
       </div>
+      {inviteHref && (
+        <a
+          href={inviteHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="jk-icon-btn"
+          style={{ width: 30, height: 30, color: "#1A6650" }}
+          aria-label={`Hantar jemputan RSVP kepada ${guest.name} melalui WhatsApp`}
+          title="Hantar jemputan WhatsApp"
+        >
+          <WaIcon size={14} />
+        </a>
+      )}
+      {guest.phone && (
+        <a href={`tel:${guest.phone}`} className="jk-icon-btn hidden sm:inline-flex" style={{ width: 30, height: 30 }} aria-label={`Telefon ${guest.name}`}>
+          <Ico.phone size={14} />
+        </a>
+      )}
+      <RsvpToggle name={guest.name} value={guest.rsvp_status} onChange={(v) => onRsvpChange(guest.id, v)} />
+      <button type="button" className="jk-icon-btn is-danger" style={{ width: 30, height: 30 }} aria-label={`Padam ${guest.name}`} onClick={() => onDelete(guest.id)}>
+        <Ico.trash size={14} />
+      </button>
+    </div>
+  );
+}
 
-      {/* Search Bar */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-        <Input
-          placeholder={t("guests.searchPlaceholder")}
-          className="pl-10 h-12 rounded-2xl bg-white border-border/50 focus:ring-primary/20 shadow-sm"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
+// ── Page ──────────────────────────────────────────────────────
+
+export default function GuestsPage() {
+  const { weddingId } = useWedding();
+  const { user } = useUser();
+  const { toast } = useToast();
+  const { data: guests = [], isLoading } = useGuests();
+  const addGuest = useAddGuest();
+  const updateGuest = useUpdateGuest();
+  const deleteGuest = useDeleteGuest();
+  const { data: rsvp } = useRsvpSettings();
+
+  const [rsvpOpen, setRsvpOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [activeGroup, setActiveGroup] = useState<GroupId | null>(null);
+  const [modal, setModal] = useState(false);
+  const [newGuest, setNewGuest] = useState({ name: "", group: GROUPS[0] as GroupId, relation: "", pax: "1", phone: "" });
+
+  const guestList = guests as DbGuest[];
+
+  const filtered = useMemo(() => {
+    if (!search.trim()) return guestList;
+    const q = search.toLowerCase();
+    return guestList.filter((g) => g.name.toLowerCase().includes(q) || g.relation?.toLowerCase().includes(q));
+  }, [guestList, search]);
+
+  const byGroup = useMemo(() => {
+    const map = Object.fromEntries(LIST_GROUPS.map((g) => [g, [] as DbGuest[]])) as Record<GroupId, DbGuest[]>;
+    for (const g of filtered) {
+      const key = g.group_name as GroupId;
+      if (map[key]) map[key].push(g);
+    }
+    return map;
+  }, [filtered]);
+
+  const allByGroup = useMemo(() => {
+    const map = Object.fromEntries(LIST_GROUPS.map((g) => [g, 0])) as Record<GroupId, number>;
+    for (const g of guestList) if (g.group_name && g.group_name in map) map[g.group_name as GroupId] += g.pax;
+    return map;
+  }, [guestList]);
+
+  const totalPax = guestList.reduce((s, g) => s + g.pax, 0);
+  const confirmedPax = guestList.filter((g) => g.rsvp_status === "hadir").reduce((s, g) => s + g.pax, 0);
+  const declined = guestList.filter((g) => g.rsvp_status === "tidak").length;
+  const pending = guestList.filter((g) => g.rsvp_status === "pending").length;
+
+  const handleRsvpChange = async (id: string, value: string) => {
+    try {
+      await updateGuest.mutateAsync({ id, rsvp_status: value as DbGuest["rsvp_status"] });
+    } catch {
+      toast({ title: "Ralat", variant: "error" });
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm("Padam tetamu ini?")) return;
+    try {
+      await deleteGuest.mutateAsync(id);
+    } catch {
+      toast({ title: "Ralat", variant: "error" });
+    }
+  };
+
+  const handleAdd = async () => {
+    if (!newGuest.name.trim()) {
+      toast({ title: "Sila masukkan nama tetamu", variant: "error" });
+      return;
+    }
+    try {
+      await addGuest.mutateAsync({
+        name: newGuest.name,
+        group_name: newGuest.group,
+        group_color: "",
+        relation: newGuest.relation,
+        pax: parseInt(newGuest.pax) || 1,
+        phone: newGuest.phone,
+      });
+      toast({ title: "Tetamu ditambah", variant: "default" });
+      setModal(false);
+      setNewGuest({ name: "", group: newGuest.group, relation: "", pax: "1", phone: "" });
+      if (weddingId && user) {
+        const supabase = createClient();
+        await logActivity({ supabase, weddingId, userId: user.id, action: "guests.add", entityType: "guest", entityName: newGuest.name });
+      }
+    } catch (err) {
+      toast({ title: "Ralat", description: err instanceof Error ? err.message : "Cuba lagi", variant: "error" });
+    }
+  };
+
+  if (isLoading) return <Skeleton rows={6} />;
+
+  const visibleGroups = activeGroup ? [activeGroup] : LIST_GROUPS;
+  const chipGroups = LIST_GROUPS.filter((g) => g !== "RSVP Online" || allByGroup[g] > 0);
+  const anyVisible = visibleGroups.some((g) => byGroup[g].length > 0);
+
+  return (
+    <Page>
+      <PageHeader
+        title="Tetamu"
+        meta={`${guestList.length} jemputan · ${totalPax} pax`}
+        action={
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="jk-btn jk-btn-ghost jk-btn-sm"
+              onClick={() => setRsvpOpen(true)}
+              aria-label="Kongsi E-Kad dan RSVP"
+            >
+              <WaIcon size={14} /> E-Kad
+            </button>
+            <AddButton label="Tetamu" onClick={() => setModal(true)} />
+          </div>
+        }
+      />
+
+      <Panel>
+        <Stats
+          items={[
+            { label: "Pax hadir", value: confirmedPax, color: JK.emerald },
+            { label: "Hadir", value: guestList.filter((g) => g.rsvp_status === "hadir").length },
+            { label: "Tidak", value: declined, color: declined ? JK.rose : undefined },
+            { label: "Belum", value: pending, color: pending ? JK.goldDeep : undefined },
+          ]}
         />
-      </div>
+      </Panel>
 
-      {/* Guest List */}
-      <div className="space-y-3">
-        {filteredGuests.map((guest, index) => {
-          const groupInfo = groups.find((g) => g.id === guest.group) ?? groups[0];
-          return (
-            <motion.div
-              key={guest.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.05 }}
-            >
-              <Card className="p-4 flex flex-col md:flex-row md:items-center gap-4 hover:shadow-lg transition-all border-border/40 group bg-white/80 backdrop-blur-sm">
-                <div className="flex items-center gap-4 flex-1">
-                  {/* Avatar */}
-                  <div
-                    className={`h-12 w-12 rounded-full flex items-center justify-center font-bold text-lg shrink-0 ${groupInfo?.color.split(" ")[1]} ${groupInfo?.color.split(" ")[0]}`}
-                  >
-                    {guest.name.charAt(0)}
-                  </div>
-
-                  {/* Info */}
-                  <div className="min-w-0">
-                    <h4 className="font-bold text-foreground truncate text-lg group-hover:text-primary transition-colors">
-                      {guest.name}
-                    </h4>
-                    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground mt-0.5">
-                      <span className="flex items-center gap-1">
-                        <span
-                          className={`w-2 h-2 rounded-full ${groupInfo?.color.replace("text-", "bg-").split(" ")[0]}`}
-                        />
-                        {groupInfo ? groupLabel(groupInfo) : ""}
-                      </span>
-                      <span className="text-border">•</span>
-                      <span>{guest.relation}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Status & Pax */}
-                <div className="flex items-center justify-between md:justify-end gap-4 mt-2 md:mt-0 pl-16 md:pl-0">
-                  <div className="text-center">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold mb-0.5">
-                      {t("guests.pax")}
-                    </p>
-                    <div className="flex items-center gap-1 bg-secondary/50 px-3 py-1 rounded-full text-foreground font-bold">
-                      <Users className="h-3 w-3" />
-                      {guest.pax}
-                    </div>
-                  </div>
-
-                  {/* RSVP toggle — click to cycle pending → hadir → tidak → pending */}
-                  <button
-                    onClick={(e) => handleRsvpToggle(e, guest.id, guest.rsvp)}
-                    title={t("guests.rsvp.tooltip")}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all hover:scale-105 active:scale-95 ${
-                      guest.rsvp === "hadir"
-                        ? "bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
-                        : guest.rsvp === "tidak"
-                        ? "bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
-                        : "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
-                    }`}
-                  >
-                    <span className="text-[10px]">
-                      {guest.rsvp === "hadir" ? "✓" : guest.rsvp === "tidak" ? "✗" : "?"}
-                    </span>
-                    {guest.rsvp === "hadir" ? t("guests.rsvp.attending") : guest.rsvp === "tidak" ? t("guests.rsvp.notAttending") : t("guests.rsvp.pending")}
-                  </button>
-
-                  <div className="flex items-center gap-2">
-                    <Button
-                      onClick={() => window.open(`https://wa.me/${guest.phone.replace(/\+/g, "")}`)}
-                      variant="ghost"
-                      size="icon"
-                      className="h-10 w-10 rounded-full text-foreground hover:bg-green-50 bg-green-50/50"
-                    >
-                      <MessageCircle className="h-5 w-5" />
-                    </Button>
-                    <Button
-                      onClick={() => window.open(`tel:${guest.phone}`)}
-                      variant="ghost"
-                      size="icon"
-                      className="h-10 w-10 rounded-full text-blue-600 hover:bg-blue-50 bg-blue-50/50"
-                    >
-                      <Phone className="h-5 w-5" />
-                    </Button>
-                    <Button
-                      onClick={(e) => openEditGuest(e, guest)}
-                      variant="ghost"
-                      size="icon"
-                      className="h-10 w-10 rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity"
-                    >
-                      <Edit2 className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      onClick={(e) => handleDeleteGuest(e, guest.id)}
-                      variant="ghost"
-                      size="icon"
-                      className="h-10 w-10 rounded-full text-muted-foreground hover:text-red-600 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-opacity"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-            </motion.div>
-          );
-        })}
-      </div>
-
-      {/* ── Add Guest Dialog ───────────────────────────────────── */}
-      <Dialog isOpen={isAddGuestOpen} onClose={() => setIsAddGuestOpen(false)} title={t("guests.addDialog.title")}>
-        <form onSubmit={handleAddGuest} className="space-y-4">
-          <div>
-            <label className="text-sm font-medium text-foreground mb-1 block">{t("guests.fullName")}</label>
-            <Input
-              value={newGuest.name}
-              onChange={(e) => setNewGuest({ ...newGuest, name: e.target.value })}
-              placeholder={t("guests.namePlaceholder")}
-              required
+      {guestList.length > 0 && (
+        <>
+          <div className="relative mt-3 mb-2">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: JK.ink300 }}><Ico.search /></span>
+            <input
+              className="jk-input"
+              style={{ paddingLeft: 36, height: 40 }}
+              placeholder="Cari nama atau hubungan"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label="Cari tetamu"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="text-sm font-medium text-foreground mb-1 block">{t("guests.relation")}</label>
-              <Input
-                value={newGuest.relation}
-                onChange={(e) => setNewGuest({ ...newGuest, relation: e.target.value })}
-                placeholder={t("guests.relationPlaceholder")}
-                required
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-foreground mb-1 block">{t("guests.phone")}</label>
-              <Input
-                type="tel"
-                value={newGuest.phone}
-                onChange={(e) => setNewGuest({ ...newGuest, phone: e.target.value })}
-                placeholder="+601..."
-                required
-              />
-            </div>
+          <div className="jk-chips" role="group" aria-label="Tapis kumpulan">
+            <button type="button" className="jk-chip" aria-pressed={activeGroup === null} onClick={() => setActiveGroup(null)}>
+              Semua <span className="jk-chip-count">{totalPax}</span>
+            </button>
+            {chipGroups.map((g) => (
+              <button key={g} type="button" className="jk-chip" aria-pressed={activeGroup === g} onClick={() => setActiveGroup(activeGroup === g ? null : g)}>
+                <span className="jk-dot" style={{ background: GROUP_CONFIG[g].tone }} />
+                {GROUP_CONFIG[g].label}
+                <span className="jk-chip-count">{allByGroup[g]}</span>
+              </button>
+            ))}
           </div>
+        </>
+      )}
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="text-sm font-medium text-foreground mb-1 block">
-                {t("guests.inviteGroup")}
-              </label>
-              <div className="relative">
-                <select
-                  className="w-full h-10 px-3 py-2 rounded-md border border-input bg-background text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 appearance-none"
-                  value={newGuest.group}
-                  onChange={(e) => setNewGuest({ ...newGuest, group: e.target.value })}
-                >
-                  {groups.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {groupLabel(g)}
-                    </option>
-                  ))}
-                </select>
-                <Users className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
+      {guestList.length === 0 ? (
+        <Panel className="mt-3">
+          <Empty title="Belum ada tetamu" body="Mula dengan keluarga terdekat, kemudian kawan dan rakan kerja.">
+            <button className="jk-btn jk-btn-primary jk-btn-sm" onClick={() => setModal(true)}><Ico.plus size={15} /> Tambah tetamu</button>
+          </Empty>
+        </Panel>
+      ) : !anyVisible ? (
+        <Panel className="mt-3"><Empty title="Tiada padanan" body={search ? `Tiada tetamu sepadan dengan "${search}".` : "Kumpulan ini masih kosong."} /></Panel>
+      ) : (
+        visibleGroups.map((g) => {
+          const list = byGroup[g];
+          if (list.length === 0) return null;
+          const pax = list.reduce((s, x) => s + x.pax, 0);
+          return (
+            <section key={g}>
+              <div className="jk-sec">
+                <h2 className="jk-sec-label flex items-center gap-1.5">
+                  <span className="jk-dot" style={{ background: GROUP_CONFIG[g].tone }} />
+                  {GROUP_CONFIG[g].label}
+                </h2>
+                <span style={{ fontSize: 11, color: JK.ink500, fontVariantNumeric: "tabular-nums" }}>{list.length} · {pax} pax</span>
               </div>
-            </div>
-            <div>
-              <label className="text-sm font-medium text-foreground mb-1 block">{t("guests.paxCount")}</label>
-              <Input
-                type="number"
-                min="1"
-                value={newGuest.pax}
-                onChange={(e) => setNewGuest({ ...newGuest, pax: parseInt(e.target.value) })}
-                placeholder="1"
-                required
-              />
-            </div>
-          </div>
-
-          <Button
-            type="submit"
-            disabled={addGuestMutation.isPending}
-            className="w-full bg-primary text-primary-foreground hover:bg-primary/90 mt-2"
-          >
-            {addGuestMutation.isPending ? t("common.saving") : t("guests.saveGuest")}
-          </Button>
-        </form>
-      </Dialog>
-
-      {/* ── Edit Guest Dialog ──────────────────────────────────── */}
-      <Dialog
-        isOpen={isEditGuestOpen}
-        onClose={() => { setIsEditGuestOpen(false); setEditingGuest(null); }}
-        title={t("guests.editDialog.title")}
-      >
-        {editingGuest && (
-          <form onSubmit={handleUpdateGuest} className="space-y-4">
-            <div>
-              <label className="text-sm font-medium text-foreground mb-1 block">{t("guests.fullName")}</label>
-              <Input
-                value={editingGuest.name}
-                onChange={(e) => setEditingGuest({ ...editingGuest, name: e.target.value })}
-                placeholder={t("guests.namePlaceholder")}
-                required
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="text-sm font-medium text-foreground mb-1 block">{t("guests.relation")}</label>
-                <Input
-                  value={editingGuest.relation}
-                  onChange={(e) => setEditingGuest({ ...editingGuest, relation: e.target.value })}
-                  placeholder={t("guests.relationPlaceholder")}
-                  required
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-foreground mb-1 block">{t("guests.phone")}</label>
-                <Input
-                  type="tel"
-                  value={editingGuest.phone}
-                  onChange={(e) => setEditingGuest({ ...editingGuest, phone: e.target.value })}
-                  placeholder="+601..."
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="text-sm font-medium text-foreground mb-1 block">
-                  {t("guests.inviteGroup")}
-                </label>
-                <div className="relative">
-                  <select
-                    className="w-full h-10 px-3 py-2 rounded-md border border-input bg-background text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 appearance-none"
-                    value={editingGuest.group}
-                    onChange={(e) => setEditingGuest({ ...editingGuest, group: e.target.value })}
-                  >
-                    {groups.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {groupLabel(g)}
-                      </option>
-                    ))}
-                  </select>
-                  <Users className="absolute right-3 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-                </div>
-              </div>
-              <div>
-                <label className="text-sm font-medium text-foreground mb-1 block">{t("guests.paxCount")}</label>
-                <Input
-                  type="number"
-                  min="1"
-                  value={editingGuest.pax}
-                  onChange={(e) =>
-                    setEditingGuest({ ...editingGuest, pax: parseInt(e.target.value) })
-                  }
-                  placeholder="1"
-                  required
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="text-sm font-medium text-foreground mb-1 block">{t("guests.rsvp.label")}</label>
-              <select
-                className="w-full h-10 px-3 py-2 rounded-md border border-input bg-background text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 appearance-none"
-                value={editingGuest.rsvp}
-                onChange={(e) =>
-                  setEditingGuest({
-                    ...editingGuest,
-                    rsvp: e.target.value as "hadir" | "tidak" | "pending",
-                  })
-                }
-              >
-                <option value="pending">{t("guests.rsvp.pendingLong")}</option>
-                <option value="hadir">{t("guests.rsvp.attendingLong")}</option>
-                <option value="tidak">{t("guests.rsvp.notAttendingLong")}</option>
-              </select>
-            </div>
-
-            <Button
-              type="submit"
-              disabled={updateGuestMutation.isPending}
-              className="w-full bg-primary text-primary-foreground hover:bg-primary/90 mt-2"
-            >
-              {updateGuestMutation.isPending ? t("common.saving") : t("common.saveChanges")}
-            </Button>
-          </form>
-        )}
-      </Dialog>
-
-      {/* ── Manage Groups Dialog ───────────────────────────────── */}
-      <Dialog
-        isOpen={isManageGroupsOpen}
-        onClose={() => { setIsManageGroupsOpen(false); setEditingGroup(null); }}
-        title={
-          editingGroup
-            ? editingGroup.id
-              ? t("guests.groupDialog.editTitle")
-              : t("guests.groupDialog.addTitle")
-            : t("guests.groupDialog.manageTitle")
-        }
-      >
-        <div className="space-y-6">
-          {editingGroup ? (
-            /* Add / Edit Form View */
-            <div className="space-y-4">
-              <div className="bg-secondary/20 p-4 rounded-xl border border-secondary space-y-4">
-                <div className="space-y-3">
-                  <div>
-                    <label className="text-xs font-semibold text-muted-foreground mb-1 block">
-                      {t("guests.groupNameLabel")}
-                    </label>
-                    <Input
-                      value={editingGroup.label || ""}
-                      onChange={(e) => setEditingGroup({ ...editingGroup, label: e.target.value })}
-                      placeholder={t("guests.groupNamePlaceholder")}
-                      className="bg-white"
-                      autoFocus
-                    />
-                  </div>
-
-                  {/* Color Selection */}
-                  <div>
-                    <label className="text-xs font-semibold text-muted-foreground mb-2 block flex items-center gap-1">
-                      <Palette className="h-3 w-3" /> {t("guests.themeColour")}
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      {COLOR_PRESETS.map((preset) => (
-                        <button
-                          key={preset.name}
-                          type="button"
-                          onClick={() => setEditingGroup({ ...editingGroup, color: preset.class })}
-                          className={`w-6 h-6 rounded-full border-2 transition-all ${preset.class.split(" ")[1]} ${editingGroup.color === preset.class ? "border-foreground scale-110 shadow-md" : "border-transparent"}`}
-                          title={preset.name}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Icon Selection */}
-                  <div>
-                    <label className="text-xs font-semibold text-muted-foreground mb-2 block flex items-center gap-1">
-                      <Star className="h-3 w-3" /> {t("guests.icon")}
-                    </label>
-                    <div className="flex gap-3">
-                      {ICON_PRESETS.map((preset) => (
-                        <button
-                          key={preset.name}
-                          type="button"
-                          onClick={() => setEditingGroup({ ...editingGroup, icon: preset.icon })}
-                          className={`p-2 rounded-md border transition-all ${editingGroup.icon === preset.icon ? "bg-primary/10 border-primary text-primary" : "bg-white border-border text-muted-foreground hover:bg-muted"}`}
-                          title={preset.name}
-                        >
-                          <preset.icon className="h-4 w-4" />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex gap-2 pt-4">
-                    <Button
-                      onClick={handleSaveGroup}
-                      disabled={!editingGroup.label || updateGroupMutation.isPending}
-                      className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
-                    >
-                      {editingGroup.id ? t("common.saveChanges") : t("guests.saveGroup")}
-                    </Button>
-                    <Button
-                      onClick={() => setEditingGroup(null)}
-                      variant="outline"
-                      className="flex-1"
-                    >
-                      {t("common.cancel")}
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            /* Group List View */
-            <div className="space-y-2">
-              <div className="space-y-2 max-h-[400px] overflow-y-auto pr-2">
-                {groups.map((group) => (
-                  <div
-                    key={group.id}
-                    className="flex items-center justify-between p-3 bg-white border border-border/50 rounded-lg shadow-sm hover:border-primary/20 transition-colors group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className={`p-2 rounded-md ${group.color} bg-opacity-20`}>
-                        <group.icon className={`h-4 w-4 ${group.color.split(" ")[0]}`} />
-                      </div>
-                      <span className="font-medium text-sm text-foreground">{groupLabel(group)}</span>
-                    </div>
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-8 w-8 text-muted-foreground hover:text-primary"
-                        onClick={() => setEditingGroup(group)}
-                      >
-                        <Edit2 className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-8 w-8 text-muted-foreground hover:text-red-600"
-                        onClick={() => handleDeleteGroup(group.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
+              <Panel>
+                {list.map((guest) => (
+                  <GuestRow key={guest.id} guest={guest} tone={GROUP_CONFIG[g].tone} rsvp={rsvp} onRsvpChange={handleRsvpChange} onDelete={handleDelete} />
                 ))}
+              </Panel>
+            </section>
+          );
+        })
+      )}
 
-                {/* Add New Group Row */}
-                <button
-                  onClick={() => setEditingGroup({ label: "", color: COLOR_PRESETS[0].class, icon: Users })}
-                  className="w-full flex items-center gap-3 p-3 bg-white border border-dashed border-border rounded-lg hover:bg-muted/30 hover:border-primary/50 transition-all text-muted-foreground hover:text-primary group"
-                >
-                  <div className="p-2 rounded-md bg-muted group-hover:bg-primary/10 transition-colors">
-                    <Plus className="h-4 w-4" />
-                  </div>
-                  <span className="font-medium text-sm">{t("guests.addNewGroup")}</span>
-                </button>
-              </div>
-            </div>
-          )}
+      <RsvpShareDialog isOpen={rsvpOpen} onClose={() => setRsvpOpen(false)} />
+
+      <Dialog isOpen={modal} onClose={() => setModal(false)} title="Tetamu baharu">
+        <div className="jk-form">
+          <Field label="Nama">
+            <input className="jk-input" autoFocus placeholder="Nama penuh" value={newGuest.name} onChange={(e) => setNewGuest((d) => ({ ...d, name: e.target.value }))} />
+          </Field>
+          <div className="jk-form-row">
+            <Field label="Kumpulan">
+              <select className="jk-input" value={newGuest.group} onChange={(e) => setNewGuest((d) => ({ ...d, group: e.target.value as GroupId }))}>
+                {GROUPS.map((g) => <option key={g} value={g}>{GROUP_CONFIG[g].label}</option>)}
+              </select>
+            </Field>
+            <Field label="Pax">
+              <input type="number" inputMode="numeric" min="1" className="jk-input" value={newGuest.pax} onChange={(e) => setNewGuest((d) => ({ ...d, pax: e.target.value }))} />
+            </Field>
+          </div>
+          <div className="jk-form-row">
+            <Field label="Hubungan">
+              <input className="jk-input" placeholder="Sepupu, jiran" value={newGuest.relation} onChange={(e) => setNewGuest((d) => ({ ...d, relation: e.target.value }))} />
+            </Field>
+            <Field label="Telefon">
+              <input type="tel" inputMode="tel" className="jk-input" placeholder="+60" value={newGuest.phone} onChange={(e) => setNewGuest((d) => ({ ...d, phone: e.target.value }))} />
+            </Field>
+          </div>
+          <button className="jk-btn jk-btn-primary jk-btn-block" onClick={handleAdd} disabled={addGuest.isPending}>
+            {addGuest.isPending ? "Menyimpan..." : "Simpan tetamu"}
+          </button>
         </div>
       </Dialog>
-    </div>
+    </Page>
   );
 }

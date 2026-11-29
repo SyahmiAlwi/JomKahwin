@@ -1,16 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Dialog } from "@/components/ui/custom-dialog";
 import { useToast } from "@/components/ui/use-toast";
-import {
-  Calendar, Plus, Trash2, Edit3, Heart, CalendarDays, Clock,
-} from "lucide-react";
 import {
   useEvents,
   useAddEvent,
@@ -25,43 +17,23 @@ import { useUser } from "@/components/providers/user-provider";
 import { createClient } from "@/lib/supabase/client";
 import { logActivity } from "@/lib/activity-log";
 import { useLanguage } from "@/lib/i18n/language-context";
+import { SongketStrip } from "@/components/ui/songket-strip";
+import { Page, PageHeader, AddButton, Panel, Field, Empty, Skeleton, Ico, JK } from "@/components/ui/jk";
 
 const EVENT_TYPES = ["Nikah", "Tunang", "Resepsi"] as const;
+const TYPE_TONE: Record<string, string> = { Nikah: "#0F4C3A", Tunang: "#7A1F1F", Resepsi: "#9A7B2A" };
 
 type EventForm = { name: string; date: string; type: string };
 const EMPTY_FORM: EventForm = { name: "", date: "", type: EVENT_TYPES[0] };
 
-// ── Status chip helper ────────────────────────────────────────
+type T = (k: string, v?: Record<string, string | number>) => string;
 
-function DaysChip({ days, t }: { days: number; t: (k: string, v?: Record<string, string | number>) => string }) {
-  if (days < 0) {
-    return (
-      <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-medium">
-        {t("majlis.passed")}
-      </span>
-    );
-  }
-  if (days === 0) {
-    return (
-      <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold animate-pulse">
-        {t("majlis.today")}
-      </span>
-    );
-  }
-  const color =
-    days <= 30
-      ? "bg-rose-50 text-rose-600"
-      : days <= 90
-      ? "bg-amber-50 text-amber-700"
-      : "bg-green-50 text-green-700";
-  return (
-    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${color}`}>
-      {t("majlis.daysLeft", { days })}
-    </span>
-  );
+function DaysTag({ days, t }: { days: number; t: T }) {
+  if (days < 0) return <span className="jk-tag" style={{ background: "rgba(107,96,69,0.1)", color: JK.ink500 }}>{t("majlis.passed")}</span>;
+  if (days === 0) return <span className="jk-tag" style={{ background: JK.emerald, color: JK.cream }}>{t("majlis.today")}</span>;
+  const tone = days <= 30 ? { bg: JK.roseSoft, c: JK.rose } : days <= 90 ? { bg: "rgba(201,169,97,0.18)", c: "#7A5C0B" } : { bg: JK.emeraldSoft, c: JK.emerald };
+  return <span className="jk-tag" style={{ background: tone.bg, color: tone.c }}>{t("majlis.daysLeft", { days })}</span>;
 }
-
-// ── Page ──────────────────────────────────────────────────────
 
 export default function MajlisPage() {
   const { toast } = useToast();
@@ -73,7 +45,7 @@ export default function MajlisPage() {
   const updateEvent = useUpdateEvent();
   const deleteEvent = useDeleteEvent();
 
-  // Dialog state — null = closed, "add" = add mode, DbEvent = edit mode
+  // Dialog state: null = closed, "add" = add mode, DbEvent = edit mode
   const [dialog, setDialog] = useState<null | "add" | DbEvent>(null);
   const [form, setForm] = useState<EventForm>(EMPTY_FORM);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
@@ -141,278 +113,139 @@ export default function MajlisPage() {
   const isEditMode = dialog !== null && dialog !== "add";
   const dialogTitle = isEditMode ? t("majlis.dialogEditTitle") : t("majlis.dialogAddTitle");
 
-  // Nearest upcoming event for summary card
-  const upcomingEvents = events
-    .filter((e) => e.date && calcDaysLeft(e.date) >= 0)
-    .sort((a, b) => calcDaysLeft(a.date!) - calcDaysLeft(b.date!));
-  const nextEvent = upcomingEvents[0] ?? null;
+  const sorted = [...events].sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
+  const nextEvent = sorted.find((e) => e.date && calcDaysLeft(e.date) >= 0) ?? null;
 
-  if (weddingLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-      </div>
-    );
-  }
+  if (weddingLoading || isLoading) return <Skeleton rows={3} />;
+
+  const locale = lang === "en" ? "en-GB" : "ms-MY";
 
   return (
-    <div className="space-y-8 pb-24">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-heading font-bold text-foreground">{t("majlis.title")}</h1>
-          <p className="text-muted-foreground text-sm">{t("majlis.subtitle")}</p>
-        </div>
-        <Button
-          onClick={openAdd}
-          className="rounded-full px-6 w-fit"
-        >
-          <Plus className="h-5 w-5 mr-2" />
-          {t("majlis.addButton")}
-        </Button>
-      </div>
+    <Page>
+      <PageHeader
+        back="/dashboard"
+        title={t("majlis.title")}
+        meta={`${events.length} ${events.length === 1 ? t("majlis.oneEvent") : t("majlis.manyEvents")}`}
+        action={<AddButton label="Majlis" onClick={openAdd} />}
+      />
 
-      {/* Summary gradient card */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        <Card
-          variant="gradient"
-          className="p-8 text-white relative overflow-hidden border-none shadow-xl"
-        >
-          <Heart className="absolute right-6 top-6 h-28 w-28 text-white/10" />
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-            <div>
-              <p className="text-white/70 text-sm font-medium uppercase tracking-widest mb-1">
-                {t("majlis.yourCount")}
-              </p>
-              <h2 className="text-5xl font-bold tracking-tight font-heading">
-                {events.length}
-                <span className="text-xl opacity-60 font-normal ml-2">
-                  {events.length === 1 ? t("majlis.oneEvent") : t("majlis.manyEvents")}
-                </span>
-              </h2>
+      {nextEvent && (
+        <div className="jk-hero mb-3">
+          <SongketStrip height={8} color="#D8BF85" accent="#9A7B2A" />
+          <div className="flex items-end gap-3" style={{ padding: "8px 14px 12px" }}>
+            <span className="font-heading font-semibold" style={{ fontSize: 48, lineHeight: 0.92, fontVariantNumeric: "tabular-nums" }}>
+              {calcDaysLeft(nextEvent.date!)}
+            </span>
+            <div className="flex-1 min-w-0" style={{ paddingBottom: 2 }}>
+              <div style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", color: "rgba(235,221,180,0.85)" }}>{t("majlis.nearest")}</div>
+              <div className="font-heading italic font-semibold truncate" style={{ fontSize: 19, lineHeight: 1.15 }}>{nextEvent.name}</div>
             </div>
-            {nextEvent && (
-              <div className="bg-white/20 backdrop-blur-sm rounded-2xl px-6 py-4 border border-white/20">
-                <p className="text-white/70 text-xs uppercase tracking-wider mb-1">{t("majlis.nearest")}</p>
-                <p className="font-heading font-bold text-white text-lg leading-tight">{nextEvent.name}</p>
-                <div className="flex items-center gap-2 mt-1">
-                  <CalendarDays className="h-3.5 w-3.5 text-white/60" />
-                  <p className="text-white/80 text-sm">{formatDate(nextEvent.date!, lang)}</p>
-                  <span className="text-white/40">·</span>
-                  <Clock className="h-3.5 w-3.5 text-white/60" />
-                  <p className="text-white/80 text-sm font-semibold">
-                    {t("majlis.daysLeft", { days: calcDaysLeft(nextEvent.date!) })}
-                  </p>
-                </div>
-              </div>
-            )}
+            <div style={{ fontSize: 11.5, color: "rgba(235,221,180,0.85)", paddingBottom: 4, whiteSpace: "nowrap" }}>{formatDate(nextEvent.date!, lang)}</div>
           </div>
-        </Card>
-      </motion.div>
-
-      {/* Events list */}
-      {isLoading ? (
-        <div className="space-y-3">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-24 rounded-2xl bg-muted/50 animate-pulse" />
-          ))}
-        </div>
-      ) : events.length === 0 ? (
-        /* Empty state */
-        <motion.div
-          initial={{ opacity: 0, scale: 0.97 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.4 }}
-        >
-          <Card className="p-14 text-center border-dashed border-2 border-border space-y-5">
-            <div className="h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center mx-auto">
-              <Heart className="h-10 w-10 text-primary fill-primary/30" />
-            </div>
-            <div className="space-y-2">
-              <h3 className="text-xl font-heading font-bold text-foreground">
-                {t("majlis.emptyTitle")}
-              </h3>
-              <p className="text-muted-foreground max-w-sm mx-auto">
-                {t("majlis.emptySubtitle")}
-              </p>
-            </div>
-            <Button
-              onClick={openAdd}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg shadow-primary/25"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              {t("majlis.addFirst")}
-            </Button>
-          </Card>
-        </motion.div>
-      ) : (
-        <div className="space-y-3">
-          <AnimatePresence>
-            {events.map((event, index) => {
-              const days = event.date ? calcDaysLeft(event.date) : null;
-              return (
-                <motion.div
-                  key={event.id}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
-                  transition={{ delay: index * 0.06 }}
-                >
-                  <Card className="p-5 flex flex-col sm:flex-row sm:items-center gap-4 hover:shadow-lg transition-all border-border/40 group bg-white/80">
-                    {/* Icon */}
-                    <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0">
-                      <Heart className="h-6 w-6 text-primary fill-primary/30" />
-                    </div>
-
-                    {/* Info */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 mb-1">
-                        <h3 className="font-heading font-bold text-foreground text-lg truncate">
-                          {event.name}
-                        </h3>
-                        {event.type && (
-                          <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-accent/10 text-accent border border-accent/20">
-                            {t(`eventType.${event.type}`)}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-                        {event.date ? (
-                          <>
-                            <span className="flex items-center gap-1.5">
-                              <Calendar className="h-3.5 w-3.5" />
-                              {formatDate(event.date, lang)}
-                            </span>
-                            {days !== null && <DaysChip days={days} t={t} />}
-                          </>
-                        ) : (
-                          <span className="italic">{t("majlis.dateNotSet")}</span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => openEdit(event)}
-                        className="h-9 w-9 rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        <Edit3 className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setDeleteConfirm(event.id)}
-                        className="h-9 w-9 rounded-full text-muted-foreground hover:text-red-600 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </Card>
-                </motion.div>
-              );
-            })}
-          </AnimatePresence>
         </div>
       )}
 
-      {/* ── Add / Edit Dialog ─────────────────────────────────── */}
-      <Dialog
-        isOpen={dialog !== null}
-        onClose={closeDialog}
-        title={dialogTitle}
-      >
-        <div className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="majlis-name">{t("majlis.nameLabel")}</Label>
-            <Input
-              id="majlis-name"
-              placeholder={t("majlis.namePlaceholder")}
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              autoFocus
-            />
-          </div>
+      <Panel>
+        {events.length === 0 ? (
+          <Empty title={t("majlis.emptyTitle")} body={t("majlis.emptySubtitle")}>
+            <button className="jk-btn jk-btn-primary jk-btn-sm" onClick={openAdd}><Ico.plus size={15} /> {t("majlis.addFirst")}</button>
+          </Empty>
+        ) : (
+          sorted.map((event) => {
+            const days = event.date ? calcDaysLeft(event.date) : null;
+            const tone = TYPE_TONE[event.type ?? ""] ?? JK.ink500;
+            const d = event.date ? new Date(event.date + "T00:00:00") : null;
+            return (
+              <button key={event.id} type="button" className="jk-row" onClick={() => openEdit(event)} style={{ opacity: days !== null && days < 0 ? 0.65 : 1 }}>
+                <span
+                  className="flex flex-col items-center justify-center rounded-lg flex-shrink-0"
+                  style={{ width: 40, height: 40, background: `${tone}12`, color: tone }}
+                >
+                  {d ? (
+                    <>
+                      <span className="jk-num" style={{ fontSize: 15, lineHeight: 1, color: tone }}>{d.getDate()}</span>
+                      <span style={{ fontSize: 9.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginTop: 1 }}>
+                        {d.toLocaleDateString(locale, { month: "short" })}
+                      </span>
+                    </>
+                  ) : (
+                    <Ico.calendar size={16} />
+                  )}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="jk-row-title" style={{ fontWeight: 600 }}>{event.name}</span>
+                    {event.type && <span style={{ fontSize: 11, color: tone, fontWeight: 600, flexShrink: 0 }}>· {t(`eventType.${event.type}`)}</span>}
+                  </div>
+                  <div className="jk-row-sub">{event.date ? formatDate(event.date, lang) : t("majlis.dateNotSet")}</div>
+                </div>
+                {days !== null && <DaysTag days={days} t={t as T} />}
+              </button>
+            );
+          })
+        )}
+      </Panel>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="majlis-date">{t("majlis.dateLabel")}</Label>
-            <Input
-              id="majlis-date"
-              type="date"
-              value={form.date}
-              onChange={(e) => setForm({ ...form, date: e.target.value })}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label>{t("majlis.typeLabel")}</Label>
-            <div className="flex gap-2">
+      {/* ── Add / Edit ── */}
+      <Dialog isOpen={dialog !== null} onClose={closeDialog} title={dialogTitle}>
+        <div className="jk-form">
+          <Field label={t("majlis.nameLabel")}>
+            <input className="jk-input" placeholder={t("majlis.namePlaceholder")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus />
+          </Field>
+          <Field label={t("majlis.dateLabel")}>
+            <input className="jk-input" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+          </Field>
+          <div className="jk-field">
+            <span className="jk-label">{t("majlis.typeLabel")}</span>
+            <div className="flex gap-1.5" role="radiogroup" aria-label={t("majlis.typeLabel")}>
               {EVENT_TYPES.map((type) => (
                 <button
                   key={type}
                   type="button"
+                  role="radio"
+                  aria-checked={form.type === type}
                   onClick={() => setForm({ ...form, type })}
-                  className={`flex-1 py-2 rounded-xl text-sm font-medium border transition-all ${
-                    form.type === type
-                      ? "bg-primary text-white border-primary shadow-sm"
-                      : "bg-background text-foreground border-input hover:border-primary/40"
-                  }`}
+                  className="jk-chip flex-1 justify-center"
+                  style={{ height: 38, borderRadius: 10 }}
                 >
                   {t(`eventType.${type}`)}
                 </button>
               ))}
             </div>
           </div>
-
-          <div className="flex gap-2 pt-2">
-            <Button
-              onClick={handleSave}
-              disabled={isMutating}
-              className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              {isMutating ? t("common.saving") : isEditMode ? t("common.saveChanges") : t("majlis.saveAdd")}
-            </Button>
-            <Button onClick={closeDialog} variant="outline" className="flex-1">
-              {t("common.cancel")}
-            </Button>
-          </div>
-        </div>
-      </Dialog>
-
-      {/* ── Delete confirmation dialog ────────────────────────── */}
-      <Dialog
-        isOpen={deleteConfirm !== null}
-        onClose={() => setDeleteConfirm(null)}
-        title={t("majlis.dialogDeleteTitle")}
-      >
-        <div className="space-y-4">
-          <p className="text-muted-foreground text-sm">
-            {t("majlis.dialogDeleteBody")}
-          </p>
           <div className="flex gap-2">
-            <Button
-              onClick={() => deleteConfirm && handleDelete(deleteConfirm)}
-              disabled={deleteEvent.isPending}
-              className="flex-1 bg-red-600 hover:bg-red-700 text-white border-0"
-            >
-              {deleteEvent.isPending ? t("common.deleting") : t("majlis.yesDelete")}
-            </Button>
-            <Button
-              onClick={() => setDeleteConfirm(null)}
-              variant="outline"
-              className="flex-1"
-            >
-              {t("common.cancel")}
-            </Button>
+            {isEditMode && (
+              <button
+                type="button"
+                className="jk-btn jk-btn-danger"
+                aria-label={t("common.delete")}
+                onClick={() => { const id = (dialog as DbEvent).id; closeDialog(); setDeleteConfirm(id); }}
+              >
+                <Ico.trash size={15} />
+              </button>
+            )}
+            <button className="jk-btn jk-btn-primary flex-1" onClick={handleSave} disabled={isMutating}>
+              {isMutating ? t("common.saving") : isEditMode ? t("common.saveChanges") : t("majlis.saveAdd")}
+            </button>
           </div>
         </div>
       </Dialog>
-    </div>
+
+      {/* ── Delete confirmation ── */}
+      <Dialog isOpen={deleteConfirm !== null} onClose={() => setDeleteConfirm(null)} title={t("majlis.dialogDeleteTitle")}>
+        <p style={{ fontSize: 13.5, color: JK.ink500, marginBottom: 14 }}>{t("majlis.dialogDeleteBody")}</p>
+        <div className="flex gap-2">
+          <button className="jk-btn jk-btn-ghost flex-1" onClick={() => setDeleteConfirm(null)}>{t("common.cancel")}</button>
+          <button
+            className="jk-btn flex-1"
+            style={{ background: "#9B2D2D", color: JK.cream }}
+            onClick={() => deleteConfirm && handleDelete(deleteConfirm)}
+            disabled={deleteEvent.isPending}
+          >
+            {deleteEvent.isPending ? t("common.deleting") : t("majlis.yesDelete")}
+          </button>
+        </div>
+      </Dialog>
+    </Page>
   );
 }

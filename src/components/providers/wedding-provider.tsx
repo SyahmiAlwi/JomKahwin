@@ -14,6 +14,8 @@ export interface WeddingMember {
 interface WeddingContextType {
   weddingId: string | null;
   inviteCode: string | null;
+  /** True when the signed-in user owns the wedding on screen (only owners can regenerate the code). */
+  isOwner: boolean;
   members: WeddingMember[];
   isLoading: boolean;
   refreshWedding: () => Promise<void>;
@@ -25,6 +27,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
   const { user, isLoading: userLoading } = useUser();
   const [weddingId, setWeddingId] = useState<string | null>(null);
   const [inviteCode, setInviteCode] = useState<string | null>(null);
+  const [ownerId, setOwnerId] = useState<string | null>(null);
   const [members, setMembers] = useState<WeddingMember[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -32,6 +35,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
     if (!user) {
       setWeddingId(null);
       setInviteCode(null);
+      setOwnerId(null);
       setMembers([]);
       setIsLoading(false);
       return;
@@ -48,10 +52,11 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
       if (weddingErr) throw weddingErr;
 
       const wedding = Array.isArray(weddingRows) ? weddingRows[0] : weddingRows;
-      if (!wedding) throw new Error("Failed to get or create wedding");
+      if (!wedding) throw new Error("get_or_create_wedding returned no row");
 
       setWeddingId(wedding.id as string);
       setInviteCode(wedding.invite_code as string);
+      setOwnerId((wedding.owner_id as string) ?? null);
 
       // Fetch members with user metadata
       const { data: memberRows, error: memberErr } = await supabase.rpc(
@@ -66,7 +71,17 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
         setMembers((memberRows as WeddingMember[]) ?? []);
       }
     } catch (err) {
-      console.error("[WeddingProvider] fetchWedding error:", err);
+      const detail =
+        err instanceof Error
+          ? err.message
+          : typeof err === "object" && err !== null
+            ? `code=${(err as Record<string, unknown>).code} message=${(err as Record<string, unknown>).message} details=${(err as Record<string, unknown>).details} hint=${(err as Record<string, unknown>).hint}`
+            : String(err);
+      console.error("[WeddingProvider] fetchWedding error:", detail);
+      setWeddingId(null);
+      setInviteCode(null);
+      setOwnerId(null);
+      setMembers([]);
     } finally {
       setIsLoading(false);
     }
@@ -80,7 +95,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <WeddingContext.Provider
-      value={{ weddingId, inviteCode, members, isLoading, refreshWedding: fetchWedding }}
+      value={{ weddingId, inviteCode, isOwner: !!user && ownerId === user.id, members, isLoading, refreshWedding: fetchWedding }}
     >
       {children}
     </WeddingContext.Provider>

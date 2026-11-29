@@ -1,15 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { Heart, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useOnboarding } from "@/lib/contexts/onboarding-context";
 import { useT } from "@/lib/i18n/language-context";
+import { SongketStrip } from "@/components/ui/songket-strip";
+import { Ico } from "@/components/ui/jk";
 
 export default function Screen1Welcome() {
   const router = useRouter();
   const t = useT();
+  const reduce = useReducedMotion();
   const { nextScreen, skipOnboarding } = useOnboarding();
 
   const handleSkip = () => {
@@ -17,100 +20,70 @@ export default function Screen1Welcome() {
     router.push("/dashboard");
   };
 
-  return (
-    <div className="min-h-screen flex flex-col overflow-hidden relative bg-background">
-      {/* Dark hero top section */}
-      <div
-        className="relative flex-shrink-0 pt-16 pb-20 px-6 text-center overflow-hidden"
-        style={{ background: "linear-gradient(160deg, #1A0818 0%, #2D1030 65%, #3A1538 100%)" }}
-      >
-        {/* Batik overlay */}
-        <div className="absolute inset-0 bg-batik-dark pointer-events-none opacity-70" />
-        {/* Glow orbs */}
-        <div className="absolute top-0 left-1/4 w-64 h-64 rounded-full bg-primary/25 blur-[80px] pointer-events-none" />
-        <div className="absolute bottom-0 right-1/4 w-48 h-48 rounded-full bg-accent/20 blur-[60px] pointer-events-none" />
+  const features = [
+    { icon: <Ico.wallet size={18} />, title: t("onb.s1.feat1.title"), desc: t("onb.s1.feat1.desc") },
+    { icon: <Ico.users size={18} />, title: t("onb.s1.feat2.title"), desc: t("onb.s1.feat2.desc") },
+    { icon: <Ico.check size={18} />, title: t("onb.s1.feat3.title"), desc: t("onb.s1.feat3.desc") },
+    { icon: <Ico.calendar size={18} />, title: t("onb.s1.feat4.title"), desc: t("onb.s1.feat4.desc") },
+  ];
 
-        {/* Skip */}
-        <div className="absolute top-5 right-5 z-20">
-          <button
-            onClick={handleSkip}
-            className="text-white/40 hover:text-white/70 text-sm transition-colors font-medium"
-          >
-            {t("onb.skip")}
-          </button>
-        </div>
+  return (
+    <div className="min-h-screen flex flex-col bg-background">
+      {/* Hero */}
+      <div
+        className="relative flex-shrink-0 text-center"
+        style={{ background: "linear-gradient(160deg, #13573F 0%, #0F4C3A 50%, #0A3328 100%)", color: "#FBF5E7" }}
+      >
+        <SongketStrip height={10} color="#D8BF85" accent="#9A7B2A" />
+        <button
+          onClick={handleSkip}
+          className="absolute top-4 right-3 h-9 px-3 rounded-lg text-sm font-medium transition-colors hover:bg-white/10"
+          style={{ color: "rgba(235,221,180,0.75)" }}
+        >
+          {t("onb.skip")}
+        </button>
 
         <motion.div
-          className="relative z-10"
-          initial={{ opacity: 0, y: 20 }}
+          className="px-6 pt-10 pb-8"
+          initial={reduce ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         >
-          {/* Logo */}
-          <div className="flex justify-center mb-6">
-            <div className="h-16 w-16 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center backdrop-blur-sm">
-              <Heart className="h-8 w-8 text-primary fill-primary/30" />
-            </div>
+          <div className="flex justify-center mb-4" style={{ color: "#D8BF85" }}>
+            <Ico.heart size={28} />
           </div>
-
-          <h1 className="font-heading text-4xl font-bold text-white leading-tight mb-3">
+          <h1 className="font-heading italic font-semibold leading-[1.05]" style={{ fontSize: 34 }}>
             {t("onb.s1.title1")}<br />
-            <span className="text-gradient-primary">{t("onb.s1.title2")}</span>
+            <span style={{ color: "#D8BF85" }}>{t("onb.s1.title2")}</span>
           </h1>
-          <p className="text-white/55 text-base leading-relaxed max-w-xs mx-auto">
+          <p className="max-w-xs mx-auto mt-2" style={{ fontSize: 14.5, lineHeight: 1.5, color: "rgba(235,221,180,0.85)" }}>
             {t("onb.s1.subtitle")}
           </p>
         </motion.div>
       </div>
 
-      {/* Curved transition */}
-      <div className="relative z-10 -mt-6">
-        <svg viewBox="0 0 390 40" preserveAspectRatio="none" className="w-full" style={{ height: 40 }}>
-          <path d="M0,40 Q195,0 390,40 L390,40 L0,40 Z" fill="var(--background)" />
-        </svg>
-      </div>
-
-      {/* Content cards */}
-      <div className="flex-1 px-6 -mt-2 space-y-4 pb-6">
-        {[
-          { emoji: "💰", title: t("onb.s1.feat1.title"), desc: t("onb.s1.feat1.desc") },
-          { emoji: "👥", title: t("onb.s1.feat2.title"), desc: t("onb.s1.feat2.desc") },
-          { emoji: "✅", title: t("onb.s1.feat3.title"), desc: t("onb.s1.feat3.desc") },
-          { emoji: "💍", title: t("onb.s1.feat4.title"), desc: t("onb.s1.feat4.desc") },
-        ].map((item, i) => (
-          <motion.div
-            key={i}
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.3 + i * 0.1, duration: 0.5 }}
-            className="flex items-center gap-4 bg-white rounded-2xl p-4 border border-border shadow-sm"
-          >
-            <div className="h-11 w-11 rounded-xl bg-primary/8 flex items-center justify-center text-xl shrink-0">
-              {item.emoji}
+      {/* Features: one grouped list */}
+      <div className="flex-1 px-4 pt-4 w-full max-w-md mx-auto">
+        <div className="jk-panel">
+          {features.map((f) => (
+            <div key={f.title} className="jk-row" style={{ minHeight: 56 }}>
+              <span className="jk-glyph" style={{ background: "rgba(15,76,58,0.08)", color: "#0F4C3A" }}>{f.icon}</span>
+              <div className="flex-1 min-w-0">
+                <div className="jk-row-title" style={{ fontWeight: 600, whiteSpace: "normal" }}>{f.title}</div>
+                <div className="jk-row-sub" style={{ whiteSpace: "normal" }}>{f.desc}</div>
+              </div>
             </div>
-            <div>
-              <p className="font-semibold text-foreground text-sm">{item.title}</p>
-              <p className="text-muted-foreground text-xs mt-0.5">{item.desc}</p>
-            </div>
-          </motion.div>
-        ))}
+          ))}
+        </div>
       </div>
 
       {/* CTA */}
-      <div className="px-6 pb-8 pt-2">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.8 }}
-        >
-          <Button size="lg" className="w-full shadow-rose-md" onClick={nextScreen}>
-            {t("onb.s1.cta")}
-            <ChevronRight className="ml-2 h-5 w-5" />
-          </Button>
-          <p className="text-center text-xs text-muted-foreground mt-3">
-            {t("onb.s1.footer")}
-          </p>
-        </motion.div>
+      <div className="px-4 pt-4 w-full max-w-md mx-auto" style={{ paddingBottom: "calc(20px + env(safe-area-inset-bottom, 0px))" }}>
+        <Button size="lg" className="w-full" onClick={nextScreen}>
+          {t("onb.s1.cta")}
+          <ChevronRight className="h-5 w-5" />
+        </Button>
+        <p className="text-center text-xs text-muted-foreground mt-2">{t("onb.s1.footer")}</p>
       </div>
     </div>
   );
