@@ -43,6 +43,7 @@ import { UserProvider } from "@/components/providers/user-provider";
 import { ToastProvider } from "@/components/ui/use-toast";
 import { Toaster } from "@/components/ui/toaster";
 import { LanguageProvider } from "@/lib/i18n/language-context";
+import { ServiceWorkerRegister } from "@/components/providers/sw-register";
 
 export default function RootLayout({
   children,
@@ -58,6 +59,7 @@ export default function RootLayout({
               <UserProvider>
                 {children}
                 <Toaster />
+                <ServiceWorkerRegister />
               </UserProvider>
             </ToastProvider>
           </QueryProvider>

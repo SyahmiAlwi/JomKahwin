@@ -280,3 +280,7 @@ body {
   0% { transform: translateY(20px); opacity: 0; }
   100% { transform: translateY(0); opacity: 1; }
 }
+
+/* E-Kad studio: placeholder for empty editable text */
+.ekad-editable:empty::before { content: attr(data-ph); opacity: 0.45; pointer-events: none; }
+

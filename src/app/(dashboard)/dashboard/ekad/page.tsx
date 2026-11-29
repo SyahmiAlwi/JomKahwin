@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { Page, PageHeader, Panel, Field, Skeleton, Empty, Ico, JK } from "@/components/ui/jk";
 import { useToast } from "@/components/ui/use-toast";
 import { RsvpSharePanel, Switch } from "@/components/features/rsvp-share-dialog";
@@ -17,6 +18,8 @@ import {
 type Draft = {
   rsvp_title: string;
   rsvp_host: string;
+  ekad_groom: string;
+  ekad_bride: string;
   rsvp_date: string;
   rsvp_time: string;
   rsvp_venue: string;
@@ -34,6 +37,8 @@ type Draft = {
 const toDraft = (s: RsvpSettings): Draft => ({
   rsvp_title: s.rsvp_title ?? "Walimatul Urus",
   rsvp_host: s.rsvp_host ?? "",
+  ekad_groom: s.ekad_groom ?? "",
+  ekad_bride: s.ekad_bride ?? "",
   rsvp_date: s.rsvp_date ?? "",
   rsvp_time: s.rsvp_time ?? "",
   rsvp_venue: s.rsvp_venue ?? "",
@@ -99,6 +104,8 @@ export default function EkadPage() {
       await update.mutateAsync({
         rsvp_title: txt(draft.rsvp_title),
         rsvp_host: txt(draft.rsvp_host),
+        ekad_groom: txt(draft.ekad_groom),
+        ekad_bride: txt(draft.ekad_bride),
         rsvp_date: txt(draft.rsvp_date),
         rsvp_time: txt(draft.rsvp_time),
         rsvp_venue: txt(draft.rsvp_venue),
@@ -151,6 +158,24 @@ export default function EkadPage() {
       <Panel pad>
         <RsvpSharePanel settings={settings} />
       </Panel>
+
+      <Link
+        href="/ekad-studio"
+        className="mt-3 flex items-center gap-3 rounded-2xl p-3.5 no-underline"
+        style={{ background: "linear-gradient(135deg, #13573F, #0F4C3A 55%, #0A3328)", color: "#FBF5E7" }}
+        onClick={(e) => {
+          if (dirty && !confirm("Ada perubahan belum disimpan. Teruskan ke studio tanpa simpan?")) e.preventDefault();
+        }}
+      >
+        <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl" style={{ background: "rgba(201,169,97,0.25)" }}>
+          <Ico.edit size={18} color="#E2C989" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-semibold">Edit terus atas kad</span>
+          <span className="block text-[12px] opacity-80">Taip pada kad, tukar font, saiz, warna dan susunan seksyen.</span>
+        </span>
+        <Ico.chevron size={16} color="#E2C989" />
+      </Link>
 
       {/* Theme */}
       <SectionLabel>Tema</SectionLabel>
@@ -217,8 +242,10 @@ export default function EkadPage() {
         <div className="jk-form">
           <div className="jk-form-row">
             <Field label="Majlis"><input className="jk-input" placeholder="Walimatul Urus" {...bind("rsvp_title")} /></Field>
-            <Field label="Pengantin"><input className="jk-input" placeholder="Aisyah & Ali" {...bind("rsvp_host")} /></Field>
+            <Field label="Nama pendek"><input className="jk-input" placeholder="Aisyah & Ali" {...bind("rsvp_host")} /></Field>
           </div>
+          <Field label="Nama penuh pengantin lelaki"><input className="jk-input" placeholder="Muhammad Ali bin Ahmad" {...bind("ekad_groom")} /></Field>
+          <Field label="Nama penuh pengantin perempuan"><input className="jk-input" placeholder="Nur Aisyah binti Hassan" {...bind("ekad_bride")} /></Field>
           <div className="jk-form-row">
             <Field label="Tarikh"><input type="date" className="jk-input" {...bind("rsvp_date")} /></Field>
             <Field label="Masa"><input className="jk-input" placeholder="11 pagi – 4 petang" {...bind("rsvp_time")} /></Field>

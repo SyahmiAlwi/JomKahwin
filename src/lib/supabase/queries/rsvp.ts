@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { useWedding } from "@/components/providers/wedding-provider";
+import type { EkadStyle } from "@/lib/ekad/style";
 
 /** Public invite settings stored on `weddings` (migration 010). */
 export type RsvpSettings = {
@@ -22,19 +23,25 @@ export type RsvpSettings = {
   ekad_contacts: EkadContact[];
   ekad_cover_url: string | null;
   ekad_show_wishes: boolean;
+  /* Studio (migration 012) */
+  ekad_groom: string | null;
+  ekad_bride: string | null;
+  ekad_style: EkadStyle;
 };
 
 export type EkadScheduleItem = { time: string; label: string };
 export type EkadContact = { name: string; role: string; phone: string };
 
 // One literal (not concatenated) so supabase-js can still parse the select type.
-const COLUMNS =
-  "rsvp_enabled, rsvp_code, rsvp_title, rsvp_host, rsvp_date, rsvp_time, rsvp_venue, rsvp_map_url, rsvp_note, rsvp_deadline, ekad_theme, ekad_parents, ekad_greeting, ekad_schedule, ekad_contacts, ekad_cover_url, ekad_show_wishes";
+export const RSVP_COLUMNS =
+  "rsvp_enabled, rsvp_code, rsvp_title, rsvp_host, rsvp_date, rsvp_time, rsvp_venue, rsvp_map_url, rsvp_note, rsvp_deadline, ekad_theme, ekad_parents, ekad_greeting, ekad_schedule, ekad_contacts, ekad_cover_url, ekad_show_wishes, ekad_groom, ekad_bride, ekad_style";
 
 /** What the public page receives from `get_rsvp_invite`. */
 export type RsvpInvite = {
   title: string | null;
   host: string | null;
+  groom: string | null;
+  bride: string | null;
   date: string | null;
   time: string | null;
   venue: string | null;
@@ -48,6 +55,7 @@ export type RsvpInvite = {
   schedule: EkadScheduleItem[] | null;
   contacts: EkadContact[] | null;
   cover_url: string | null;
+  style: EkadStyle | null;
   wishes: { name: string; message: string }[] | null;
   guest: {
     name: string;
@@ -69,7 +77,7 @@ export function useRsvpSettings() {
       const supabase = createClient();
       const { data, error } = await supabase
         .from("weddings")
-        .select(COLUMNS)
+        .select(RSVP_COLUMNS)
         .eq("id", weddingId!)
         .single();
       if (error) throw error;
@@ -89,7 +97,7 @@ export function useUpdateRsvpSettings() {
         .from("weddings")
         .update(updates)
         .eq("id", weddingId)
-        .select(COLUMNS)
+        .select(RSVP_COLUMNS)
         .single();
       if (error) throw error;
       return data as RsvpSettings;
@@ -122,7 +130,7 @@ export function useUploadEkadCover() {
         .from("weddings")
         .update({ ekad_cover_url: publicUrl })
         .eq("id", weddingId)
-        .select(COLUMNS)
+        .select(RSVP_COLUMNS)
         .single();
       if (error) throw error;
       return data as RsvpSettings;

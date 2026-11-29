@@ -14,12 +14,15 @@ export function RsvpForm({
   invite,
   theme: T,
   onSubmitted,
+  demo,
 }: {
   code: string;
   token: string | null;
   invite: RsvpInvite;
   theme: EkadTheme;
   onSubmitted?: (r: { name: string; message: string | null }) => void;
+  /** Studio / preview: looks real, never submits. */
+  demo?: boolean;
 }) {
   const guest = invite.guest;
   const answered = guest && guest.status !== "pending" ? (guest.status as Status) : null;
@@ -74,6 +77,7 @@ export function RsvpForm({
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (demo) return setError("Ini pratonton. RSVP tidak dihantar.");
     if (!status) return setError("Sila pilih sama ada anda hadir atau tidak.");
     if (!guest) {
       if (name.trim().length < 2) return setError("Sila masukkan nama penuh.");

@@ -1,21 +1,22 @@
 {
+    "id": "/",
     "name": "JomKahwin!",
     "short_name": "JomKahwin!",
     "description": "Rancang Hari Bahagiamu Dengan Tenang",
-    "start_url": "/",
+    "lang": "ms",
+    "start_url": "/dashboard",
+    "scope": "/",
     "display": "standalone",
-    "background_color": "#FDFCF8",
-    "theme_color": "#F4ACB7",
+    "orientation": "portrait",
+    "background_color": "#FBF5E7",
+    "theme_color": "#0F4C3A",
     "icons": [
-        {
-            "src": "/android-chrome-192x192.png",
-            "sizes": "192x192",
-            "type": "image/png"
-        },
-        {
-            "src": "/android-chrome-512x512.png",
-            "sizes": "512x512",
-            "type": "image/png"
-        }
+        { "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    ],
+    "shortcuts": [
+        { "name": "Tetamu", "url": "/dashboard/guests" },
+        { "name": "E-Kad", "url": "/dashboard/ekad" },
+        { "name": "Bajet", "url": "/dashboard/budget" }
     ]
 }

@@ -6,6 +6,7 @@ import { useToast } from "@/components/ui/use-toast";
 import {
   useGuests,
   useAddGuest,
+  useAddGuestsBulk,
   useUpdateGuest,
   useDeleteGuest,
   type DbGuest,
@@ -153,6 +154,7 @@ export default function GuestsPage() {
   const { toast } = useToast();
   const { data: guests = [], isLoading } = useGuests();
   const addGuest = useAddGuest();
+  const addBulk = useAddGuestsBulk();
   const updateGuest = useUpdateGuest();
   const deleteGuest = useDeleteGuest();
   const { data: rsvp } = useRsvpSettings();
@@ -228,6 +230,44 @@ export default function GuestsPage() {
       if (weddingId && user) {
         const supabase = createClient();
         await logActivity({ supabase, weddingId, userId: user.id, action: "guests.add", entityType: "guest", entityName: newGuest.name });
+      }
+    } catch (err) {
+      toast({ title: "Ralat", description: err instanceof Error ? err.message : "Cuba lagi", variant: "error" });
+    }
+  };
+
+  /** Contact Picker API (Chrome on Android). Same idea as the app's "Pilih dari kenalan". */
+  const canPickContacts = typeof navigator !== "undefined" && "contacts" in navigator && typeof window !== "undefined" && "ContactsManager" in window;
+  const pickContacts = async () => {
+    type Picked = { name?: string[]; tel?: string[] };
+    const nav = navigator as unknown as { contacts: { select: (p: string[], o: { multiple: boolean }) => Promise<Picked[]> } };
+    let picked: Picked[];
+    try {
+      picked = await nav.contacts.select(["name", "tel"], { multiple: true });
+    } catch {
+      return; // cancelled
+    }
+    const norm = (p: string) => { const d = p.replace(/\D/g, ""); return d.startsWith("0") ? "6" + d : d; };
+    const havePhones = new Set(guestList.map((g) => g.phone).filter(Boolean).map((p) => norm(p!)));
+    const haveNames = new Set(guestList.map((g) => g.name.trim().toLowerCase()));
+    const people = picked
+      .map((c) => ({ name: (c.name?.[0] ?? "").trim(), phone: (c.tel?.[0] ?? "").trim() }))
+      .filter((p) => p.name && !haveNames.has(p.name.toLowerCase()) && !(p.phone && havePhones.has(norm(p.phone))));
+    const skipped = picked.length - people.length;
+    if (people.length === 0) {
+      if (picked.length) toast({ title: "Semua kenalan dipilih sudah ada dalam senarai", variant: "default" });
+      return;
+    }
+    try {
+      await addBulk.mutateAsync({ people, group_name: newGuest.group });
+      toast({
+        title: `${people.length} tetamu ditambah`,
+        description: `Masuk dalam kumpulan ${GROUP_CONFIG[newGuest.group].label}${skipped ? ` · ${skipped} sudah ada` : ""}`,
+        variant: "success",
+      });
+      setModal(false);
+      if (weddingId && user) {
+        await logActivity({ supabase: createClient(), weddingId, userId: user.id, action: "guests.add", entityType: "guest", entityName: people.length === 1 ? people[0].name : `${people.length} kenalan` });
       }
     } catch (err) {
       toast({ title: "Ralat", description: err instanceof Error ? err.message : "Cuba lagi", variant: "error" });
@@ -336,6 +376,14 @@ export default function GuestsPage() {
 
       <Dialog isOpen={modal} onClose={() => setModal(false)} title="Tetamu baharu">
         <div className="jk-form">
+          {canPickContacts && (
+            <>
+              <button type="button" className="jk-btn jk-btn-ghost jk-btn-block" onClick={pickContacts} disabled={addBulk.isPending}>
+                <Ico.users size={15} /> {addBulk.isPending ? "Menambah..." : `Pilih dari kenalan → ${GROUP_CONFIG[newGuest.group].label}`}
+              </button>
+              <p className="text-center text-[11.5px]" style={{ color: JK.ink500 }}>atau isi manual</p>
+            </>
+          )}
           <Field label="Nama">
             <input className="jk-input" autoFocus placeholder="Nama penuh" value={newGuest.name} onChange={(e) => setNewGuest((d) => ({ ...d, name: e.target.value }))} />
           </Field>

@@ -38,12 +38,30 @@ const initialSlots: Slot[] = [
     { id: 6, time: "15:00", activity: "Sesi Bergambar", pic: "Fotografer", notes: "Gambar keluarga & tetamu rapat", category: "Lain-lain" },
 ];
 
+/** Same key as the Android app (SharedPreferences) so both behave alike. */
+const LS_SLOTS = "jomkahwin_timetable_slots";
+
+function loadSlots(): Slot[] {
+    if (typeof window === "undefined") return initialSlots;
+    try {
+        const raw = localStorage.getItem(LS_SLOTS);
+        const list = raw ? (JSON.parse(raw) as Slot[]) : null;
+        return Array.isArray(list) ? list : initialSlots;
+    } catch {
+        return initialSlots;
+    }
+}
+
 const EMPTY_FORM = { time: "", activity: "", pic: "", notes: "", category: "Resepsi" as Category };
 
 export default function TimetablePage() {
     const { isLoading: weddingLoading } = useWedding();
     const t = useT();
-    const [slots, setSlots] = useState<Slot[]>(initialSlots);
+    const [slots, setSlotsState] = useState<Slot[]>(loadSlots);
+    const setSlots = (next: Slot[]) => {
+        setSlotsState(next);
+        try { localStorage.setItem(LS_SLOTS, JSON.stringify(next)); } catch { /* storage full or blocked */ }
+    };
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [editingSlot, setEditingSlot] = useState<Slot | null>(null);
     const [form, setForm] = useState(EMPTY_FORM);

@@ -78,6 +78,41 @@ export function useAddGuest() {
   });
 }
 
+/** Insert many guests at once (used by "Pilih dari kenalan"). */
+export function useAddGuestsBulk() {
+  const queryClient = useQueryClient();
+  const { weddingId } = useWedding();
+  return useMutation({
+    mutationFn: async ({ people, group_name }: { people: { name: string; phone: string }[]; group_name: string }) => {
+      if (!weddingId) throw new Error("Wedding not loaded");
+      if (people.length === 0) return 0;
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+      const { error } = await supabase.from("guests").insert(
+        people.map((p) => ({
+          name: p.name,
+          phone: p.phone,
+          relation: "",
+          group_name,
+          group_color: "",
+          pax: 1,
+          user_id: user.id,
+          wedding_id: weddingId,
+          rsvp_status: "pending",
+        })),
+      );
+      if (error) throw error;
+      return people.length;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["guests", weddingId] });
+    },
+  });
+}
+
 export function useUpdateGuest() {
   const queryClient = useQueryClient();
   const { weddingId } = useWedding();
