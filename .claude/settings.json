@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(Get-Date *)",
+      "PowerShell(Get-ChildItem *)",
+      "PowerShell(Get-ChildItem * | Select-Object *)",
+      "PowerShell(Get-ChildItem * -Recurse | Select-Object *)",
+      "PowerShell(Get-Content *)",
+      "PowerShell(Select-String *)",
+      "PowerShell(Test-Path *)",
+      "PowerShell(npx tsc --noEmit *)",
+      "Bash(npx tsc --noEmit *)",
+      "Bash(cd \"C:\\Users\\syahm\\OneDrive\\Desktop\\JomKahwin!\" && npx tsc --noEmit 2>&1)",
+      "Bash(npx tsc --noEmit 2>&1)",
+      "Bash(npx tsc --noEmit 2>&1 | head -60)",
+      "Bash(npx tsc --noEmit 2>&1 | head -40)",
+      "Bash(npx tsc --noEmit 2>&1 | head -20)"
+    ]
+  }
+}
