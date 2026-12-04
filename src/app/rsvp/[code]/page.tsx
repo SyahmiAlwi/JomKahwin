@@ -16,7 +16,9 @@ const loadInvite = cache(async (code: string, token?: string): Promise<RsvpInvit
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("get_rsvp_invite", {
     p_code: code,
-    p_token: token ?? null,
+    // Never send an empty token: before migration 015 the RPC crashes on it
+    // ("record g is not assigned yet"). "-" matches no guest, so it acts as no token.
+    p_token: token || "-",
   });
   if (error) {
     console.error("[ekad] get_rsvp_invite:", error.message);

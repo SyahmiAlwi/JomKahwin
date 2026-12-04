@@ -4,15 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Switch } from "@/components/ui/switch";
-import { Dialog } from "@/components/ui/custom-dialog";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Page, ScreenHeader, Section, Panel, Field, Ico, JK, Card, Pill, Btn } from "@/components/ui/jk";
+import { Page, ScreenHeader, Section, Panel, Ico, JK, Card, Pill, Btn } from "@/components/ui/jk";
 import { SongketStrip } from "@/components/ui/songket-strip";
 import { useCoupleNames } from "@/lib/supabase/queries/rsvp";
 import { type ActivityLogRow, timeAgo } from "@/lib/activity-log";
 import { TRANSLATIONS } from "@/lib/i18n/translations";
-import { Bell, Lock, Globe, LogOut, ChevronRight, Copy, Check, RefreshCw, UserPlus, Clock, XCircle, CheckCircle } from "lucide-react";
+import { Bell, Lock, Globe, LogOut, ChevronRight, Copy, Check, RefreshCw, UserPlus, Clock, XCircle, CheckCircle, User } from "lucide-react";
+import { ProfilePanel } from "@/components/features/profile-panel";
 import { useToast } from "@/components/ui/use-toast";
 import { useUser } from "@/components/providers/user-provider";
 import { useWedding } from "@/components/providers/wedding-provider";
@@ -80,35 +80,16 @@ export default function SettingsPage() {
         toast({ title: t("settings.languageUpdated"), variant: "default" });
     };
 
-    // ── Edit profile dialog ──────────────────────────────────
-    const [editOpen, setEditOpen] = useState(false);
-    const [editName, setEditName] = useState("");
-    const [editLoading, setEditLoading] = useState(false);
-
-    const openEditDialog = () => {
-        setEditName(user?.user_metadata?.full_name ?? "");
-        setEditOpen(true);
-    };
-
-    const handleSaveProfile = async () => {
-        if (!editName.trim()) {
-            toast({ title: t("settings.editName.empty"), variant: "error" });
-            return;
-        }
-        setEditLoading(true);
-        try {
-            const { error } = await supabase.auth.updateUser({
-                data: { full_name: editName.trim() },
-            });
-            if (error) throw error;
-            toast({ title: t("settings.profileUpdated"), variant: "default" });
-            setEditOpen(false);
-        } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : t("common.tryAgain");
-            toast({ title: t("settings.profileUpdateFail"), description: msg, variant: "error" });
-        } finally {
-            setEditLoading(false);
-        }
+    // ── Tabs (?tab=profil opens the profile tab) ─────────────
+    const [tab, setTab] = useState<"pasangan" | "profil">("pasangan");
+    useEffect(() => {
+        if (new URLSearchParams(window.location.search).get("tab") === "profil") setTab("profil");
+    }, []);
+    const switchTab = (k: "pasangan" | "profil") => {
+        setTab(k);
+        const url = new URL(window.location.href);
+        if (k === "profil") url.searchParams.set("tab", "profil"); else url.searchParams.delete("tab");
+        window.history.replaceState(null, "", url);
     };
 
     // ── Collaboration ─────────────────────────────────────────
@@ -357,10 +338,97 @@ export default function SettingsPage() {
 
     const pendingIncoming = incomingRequests.filter((r) => r.status === "pending");
 
+    const appAndAccount = (
+        <>
+                {/* App */}
+                <Section title={t("settings.section.app")}>
+                    <Panel>
+                        <div className="jk-row">
+                            <span className="jk-glyph" style={{ background: JK.emeraldSoft, color: JK.emerald, width: 30, height: 30 }}><Globe className="h-4 w-4" /></span>
+                            <span className="jk-row-title flex-1">{t("settings.language")}</span>
+                            <div role="radiogroup" aria-label={t("settings.language")} className="flex rounded-lg p-0.5" style={{ background: JK.emeraldSoft }}>
+                                {LANGUAGES.map((l) => (
+                                    <button
+                                        key={l.value}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={lang === l.value}
+                                        onClick={() => lang !== l.value && handleLanguageChange(l.value)}
+                                        className="rounded-md transition-colors"
+                                        style={{
+                                            height: 28, padding: "0 10px", fontSize: 12, fontWeight: 700, border: 0, cursor: "pointer",
+                                            background: lang === l.value ? "#FFFFFF" : "transparent",
+                                            color: lang === l.value ? JK.emerald : JK.ink500,
+                                            boxShadow: lang === l.value ? "0 1px 2px rgba(156,77,99,0.15)" : "none",
+                                        }}
+                                    >
+                                        {l.value === "ms" ? "BM" : "EN"}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="jk-row">
+                            <span className="jk-glyph" style={{ background: JK.emeraldSoft, color: JK.emerald, width: 30, height: 30 }}><Bell className="h-4 w-4" /></span>
+                            <span className="jk-row-title flex-1">{t("settings.notifications")}</span>
+                            <Switch checked={notifications} onCheckedChange={handleNotificationToggle} aria-label={t("settings.notifications")} />
+                        </div>
+                    </Panel>
+                </Section>
+    
+                {/* Account */}
+                <Section title={t("settings.section.account")}>
+                    <Panel>
+                        <button type="button" className="jk-row" onClick={handlePasswordReset} disabled={resetLoading}>
+                            <span className="jk-glyph" style={{ background: JK.emeraldSoft, color: JK.emerald, width: 30, height: 30 }}><Lock className="h-4 w-4" /></span>
+                            <span className="jk-row-title flex-1">{resetLoading ? t("settings.sendingEmail") : t("settings.changePassword")}</span>
+                            <ChevronRight className="h-4 w-4" style={{ color: JK.ink300 }} />
+                        </button>
+                        <button type="button" className="jk-row" onClick={handleSignOut} disabled={signingOut}>
+                            <span className="jk-glyph" style={{ background: JK.roseSoft, color: JK.rose, width: 30, height: 30 }}><LogOut className="h-4 w-4" /></span>
+                            <span className="jk-row-title flex-1" style={{ color: JK.rose }}>{signingOut ? t("settings.signingOut") : t("settings.signOut")}</span>
+                        </button>
+                    </Panel>
+                </Section>
+        </>
+    );
+
     return (
         <Page>
-            <ScreenHeader title={L("Pasangan", "Partner")} subtitle={L("Rancang bersama secara langsung", "Plan together, live")} />
+            <ScreenHeader
+                title={tab === "profil" ? L("Profil", "Profile") : L("Pasangan", "Partner")}
+                subtitle={tab === "profil" ? L("Urus maklumat & akaun anda", "Manage your details & account") : L("Rancang bersama secara langsung", "Plan together, live")}
+            />
 
+            <div role="tablist" aria-label={L("Tetapan", "Settings")} style={{ display: "flex", background: "rgba(156,77,99,0.08)", borderRadius: 999, padding: 4, marginBottom: 4 }}>
+                {([["pasangan", L("Pasangan", "Partner"), Ico.users], ["profil", L("Profil Saya", "My Profile"), User]] as const).map(([k, label, Icon]) => {
+                    const on = tab === k;
+                    return (
+                        <button key={k} role="tab" aria-selected={on} onClick={() => switchTab(k)} className="tap"
+                            style={{ flex: 1, minHeight: 40, borderRadius: 999, border: 0, cursor: "pointer", fontSize: 13.5, fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, background: on ? "#fff" : "transparent", color: on ? "#9C4D63" : "#7A6168", boxShadow: on ? "0 2px 8px rgba(156,77,99,0.12)" : "none" }}>
+                            <Icon size={16} color={on ? "#9C4D63" : "#7A6168"} />
+                            {label}
+                        </button>
+                    );
+                })}
+            </div>
+
+            {tab === "profil" ? (
+            <>
+            <ProfilePanel en={lang === "en"} />
+
+            <Section title={L("Lain-lain", "More")}>
+                <Panel>
+                    <Link href="/dashboard/notes" className="jk-row no-underline">
+                        <span className="jk-glyph" style={{ background: JK.emeraldSoft, color: JK.emerald, width: 30, height: 30 }}><Ico.note size={15} /></span>
+                        <span className="jk-row-title flex-1">{L("Nota", "Notes")}</span>
+                        <ChevronRight className="h-4 w-4" style={{ color: JK.ink300 }} />
+                    </Link>
+                </Panel>
+            </Section>
+            {appAndAccount}
+            </>
+            ) : (
+            <>
             {/* Couple hero */}
             <div style={{ background: "linear-gradient(165deg, #FDF5F2, #F8E9E4)", borderRadius: 22, padding: 24, textAlign: "center", border: "1px solid rgba(157,181,154,0.4)", position: "relative", overflow: "hidden" }}>
                 <div style={{ position: "absolute", top: 0, left: 0, right: 0 }}><SongketStrip height={14} color="#6F8A6C" accent="#566F53" /></div>
@@ -445,15 +513,10 @@ export default function SettingsPage() {
                         <div className="jk-row-title" style={{ fontWeight: 600, fontSize: 15 }}>{displayName}</div>
                         <div className="jk-row-sub">{displayEmail}</div>
                     </div>
-                    <button className="jk-btn jk-btn-ghost jk-btn-sm" onClick={openEditDialog}>
+                    <button className="jk-btn jk-btn-ghost jk-btn-sm" onClick={() => switchTab("profil")}>
                         <Ico.edit size={14} /> {t("common.edit")}
                     </button>
                 </div>
-                <Link href="/dashboard/notes" className="jk-row no-underline">
-                    <span className="jk-glyph" style={{ background: JK.emeraldSoft, color: JK.emerald, width: 30, height: 30 }}><Ico.note size={15} /></span>
-                    <span className="jk-row-title flex-1">{L("Nota", "Notes")}</span>
-                    <ChevronRight className="h-4 w-4" style={{ color: JK.ink300 }} />
-                </Link>
             </Panel>
             </Section>
             {/* Collaboration */}
@@ -625,78 +688,8 @@ export default function SettingsPage() {
                 })()}
             </Section>
 
-            {/* App */}
-            <Section title={t("settings.section.app")}>
-                <Panel>
-                    <div className="jk-row">
-                        <span className="jk-glyph" style={{ background: JK.emeraldSoft, color: JK.emerald, width: 30, height: 30 }}><Globe className="h-4 w-4" /></span>
-                        <span className="jk-row-title flex-1">{t("settings.language")}</span>
-                        <div role="radiogroup" aria-label={t("settings.language")} className="flex rounded-lg p-0.5" style={{ background: JK.emeraldSoft }}>
-                            {LANGUAGES.map((l) => (
-                                <button
-                                    key={l.value}
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={lang === l.value}
-                                    onClick={() => lang !== l.value && handleLanguageChange(l.value)}
-                                    className="rounded-md transition-colors"
-                                    style={{
-                                        height: 28, padding: "0 10px", fontSize: 12, fontWeight: 700, border: 0, cursor: "pointer",
-                                        background: lang === l.value ? "#FFFFFF" : "transparent",
-                                        color: lang === l.value ? JK.emerald : JK.ink500,
-                                        boxShadow: lang === l.value ? "0 1px 2px rgba(156,77,99,0.15)" : "none",
-                                    }}
-                                >
-                                    {l.value === "ms" ? "BM" : "EN"}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                    <div className="jk-row">
-                        <span className="jk-glyph" style={{ background: JK.emeraldSoft, color: JK.emerald, width: 30, height: 30 }}><Bell className="h-4 w-4" /></span>
-                        <span className="jk-row-title flex-1">{t("settings.notifications")}</span>
-                        <Switch checked={notifications} onCheckedChange={handleNotificationToggle} aria-label={t("settings.notifications")} />
-                    </div>
-                </Panel>
-            </Section>
-
-            {/* Account */}
-            <Section title={t("settings.section.account")}>
-                <Panel>
-                    <button type="button" className="jk-row" onClick={handlePasswordReset} disabled={resetLoading}>
-                        <span className="jk-glyph" style={{ background: JK.emeraldSoft, color: JK.emerald, width: 30, height: 30 }}><Lock className="h-4 w-4" /></span>
-                        <span className="jk-row-title flex-1">{resetLoading ? t("settings.sendingEmail") : t("settings.changePassword")}</span>
-                        <ChevronRight className="h-4 w-4" style={{ color: JK.ink300 }} />
-                    </button>
-                    <button type="button" className="jk-row" onClick={handleSignOut} disabled={signingOut}>
-                        <span className="jk-glyph" style={{ background: JK.roseSoft, color: JK.rose, width: 30, height: 30 }}><LogOut className="h-4 w-4" /></span>
-                        <span className="jk-row-title flex-1" style={{ color: JK.rose }}>{signingOut ? t("settings.signingOut") : t("settings.signOut")}</span>
-                    </button>
-                </Panel>
-            </Section>
-
-            {/* Edit profile */}
-            <Dialog isOpen={editOpen} onClose={() => !editLoading && setEditOpen(false)} title={t("settings.editDialog.title")}>
-                <div className="jk-form">
-                    <Field label={t("common.fullName")}>
-                        <input
-                            className="jk-input"
-                            placeholder={t("settings.namePlaceholder")}
-                            value={editName}
-                            onChange={(e) => setEditName(e.target.value)}
-                            onKeyDown={(e) => e.key === "Enter" && handleSaveProfile()}
-                            autoFocus
-                        />
-                    </Field>
-                    <Field label={t("common.email")}>
-                        <input className="jk-input" value={displayEmail} disabled style={{ opacity: 0.6, cursor: "not-allowed" }} />
-                    </Field>
-                    <p style={{ fontSize: 11.5, color: JK.ink500, marginTop: -6 }}>{t("settings.emailLocked")}</p>
-                    <button className="jk-btn jk-btn-primary jk-btn-block" onClick={handleSaveProfile} disabled={editLoading}>
-                        {editLoading ? t("common.saving") : t("common.save")}
-                    </button>
-                </div>
-            </Dialog>
+            </>
+            )}
         </Page>
     );
 }

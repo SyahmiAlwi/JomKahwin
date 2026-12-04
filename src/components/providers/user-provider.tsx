@@ -98,9 +98,6 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
                 .from(bucketName)
                 .getPublicUrl(filePath);
 
-            // Temporary debug — remove once broken-image is resolved
-            console.log("[uploadPhoto] bucket:", bucketName, "| filePath:", filePath, "| publicUrl:", publicUrl);
-
             // 3. Update User Metadata
             const { data: updateData, error: updateError } = await supabase.auth.updateUser({
                 data: { avatar_url: publicUrl }
@@ -109,6 +106,8 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
             if (updateError) {
                 throw updateError;
             }
+            // Keep the profiles row in step (best effort; table comes from migration 003)
+            await supabase.from("profiles").upsert({ id: user.id, avatar_url: publicUrl });
 
             // 4. Update local state — use the user returned by updateUser() directly.
             // getSession() returns a cached session that won't yet reflect the new
