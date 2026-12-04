@@ -26,7 +26,7 @@ const toDraft = (s: RsvpSettings): Draft => {
   const st = (s.ekad_style ?? {}) as InvStyle;
   const [a, b] = (s.rsvp_host ?? "").split(/\s*&\s*/);
   return {
-    design: (INV_THEMES as Record<string, unknown>)[s.ekad_theme] ? s.ekad_theme : "blush",
+    design: [st.design, s.ekad_theme].find((k) => k && (INV_THEMES as Record<string, unknown>)[k]) ?? "blush",
     nameFont: st.nameFont ?? "asal", bodyFont: st.bodyFont ?? "asal", slots: st.slots ?? "",
     brideShort: st.brideShort ?? a ?? "", groomShort: st.groomShort ?? b ?? "",
     brideFull: s.ekad_bride ?? "", groomFull: s.ekad_groom ?? "", hosts: s.ekad_parents ?? "", greeting: s.ekad_greeting ?? "",
@@ -84,7 +84,7 @@ export default function EkadPage() {
     try {
       await update.mutateAsync({
         ekad_theme: d.design,
-        ekad_style: { ...(settings.ekad_style ?? {}), nameFont: d.nameFont, bodyFont: d.bodyFont, slots: d.slots.trim(), brideShort: d.brideShort.trim(), groomShort: d.groomShort.trim() } as RsvpSettings["ekad_style"],
+        ekad_style: { ...(settings.ekad_style ?? {}), design: d.design, nameFont: d.nameFont, bodyFont: d.bodyFont, slots: d.slots.trim(), brideShort: d.brideShort.trim(), groomShort: d.groomShort.trim() } as RsvpSettings["ekad_style"],
         rsvp_host: d.brideShort.trim() || d.groomShort.trim() ? `${d.brideShort.trim()} & ${d.groomShort.trim()}` : null,
         ekad_bride: txt(d.brideFull), ekad_groom: txt(d.groomFull), ekad_parents: txt(d.hosts), ekad_greeting: txt(d.greeting),
         rsvp_title: txt(d.title), rsvp_date: txt(d.date), rsvp_time: txt(d.time), rsvp_venue: txt(d.venue), rsvp_map_url: txt(d.mapUrl),

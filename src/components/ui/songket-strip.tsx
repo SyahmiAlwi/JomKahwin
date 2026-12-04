@@ -19,7 +19,7 @@ export function SongketStrip({
       width="100%"
       height={height}
       viewBox="0 0 240 22"
-      preserveAspectRatio="none xMidYMid"
+      preserveAspectRatio="none"
       style={{ display: "block" }}
       className={className}
       aria-hidden

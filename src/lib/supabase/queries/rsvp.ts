@@ -101,12 +101,16 @@ export function useUpdateRsvpSettings() {
     mutationFn: async (updates: Partial<Omit<RsvpSettings, "rsvp_code">>) => {
       if (!weddingId) throw new Error("Wedding not loaded");
       const supabase = createClient();
-      const { data, error } = await supabase
-        .from("weddings")
-        .update(updates)
-        .eq("id", weddingId)
-        .select(RSVP_COLUMNS)
-        .single();
+      const run = (u: typeof updates) =>
+        supabase.from("weddings").update(u).eq("id", weddingId).select(RSVP_COLUMNS).single();
+      let { data, error } = await run(updates);
+      // Before migration 014 the DB only accepts the old 4 themes. Save everything else;
+      // the design is also kept in ekad_style.design, which the card reads first.
+      if (error?.code === "23514" && "ekad_theme" in updates) {
+        const { ekad_theme: _skip, ...rest } = updates;
+        void _skip;
+        ({ data, error } = await run(rest));
+      }
       if (error) throw error;
       return data as RsvpSettings;
     },

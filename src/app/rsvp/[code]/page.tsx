@@ -45,7 +45,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export async function generateViewport({ params }: Props): Promise<Viewport> {
   const { code } = await params;
   const invite = await loadInvite(code);
-  return { themeColor: (invTheme(invite?.theme ?? "blush") as { pageColor: string }).pageColor };
+  return { themeColor: (invTheme((invite?.style as { design?: string } | null)?.design ?? invite?.theme ?? "blush") as { pageColor: string }).pageColor };
 }
 
 export default async function RsvpPage({ params, searchParams }: Props) {

@@ -13,7 +13,8 @@ import { invTheme, invFontStyle, invFontClass, InvMotif, InvOrn, invNameStyle } 
 export const INV_FONTS_HREF =
   "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400..600;1,400..600&family=Playfair+Display:ital,wght@0,400..600;1,400..600&family=Cinzel:wght@400..600&family=Amiri:ital,wght@0,400;0,700;1,400&family=Great+Vibes&family=Pinyon+Script&family=Lora:ital,wght@0,400..600;1,400..600&family=Montserrat:wght@400..600&family=Quicksand:wght@400..600&display=swap";
 
-export type InvStyle = { nameFont?: string; bodyFont?: string; slots?: string; brideShort?: string; groomShort?: string };
+/** `design` mirrors ekad_theme so the card still shows the right design before migration 014 is applied. */
+export type InvStyle = { design?: string; nameFont?: string; bodyFont?: string; slots?: string; brideShort?: string; groomShort?: string };
 export type Th = Record<string, string>;
 
 const HARI = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
@@ -51,8 +52,8 @@ export function InvitationView({ invite, code, token, design, style, onClose, de
 }) {
   const [en, setEn] = useState(false);
   const L = (ms: string, e: string) => (en ? e : ms);
-  const th = invTheme(design ?? invite.theme) as Th;
   const st = (style ?? (invite.style as InvStyle | null)) || {};
+  const th = invTheme(design ?? st.design ?? invite.theme) as Th;
   const { bride, groom } = coupleNames(invite, st);
   const t = useCountdown(invite.date);
   const slots = String(st.slots || "").split(",").map((x) => x.trim()).filter(Boolean);
