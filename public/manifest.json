@@ -1,15 +1,15 @@
 {
     "id": "/",
-    "name": "JomKahwin!",
-    "short_name": "JomKahwin!",
+    "name": "the.syinfinity — Rancang Kahwin & Emcee",
+    "short_name": "the.syinfinity",
     "description": "Rancang Hari Bahagiamu Dengan Tenang",
     "lang": "ms",
     "start_url": "/dashboard",
     "scope": "/",
     "display": "standalone",
     "orientation": "portrait",
-    "background_color": "#FBF5E7",
-    "theme_color": "#0F4C3A",
+    "background_color": "#FDF5F2",
+    "theme_color": "#9C4D63",
     "icons": [
         { "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
         { "src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }

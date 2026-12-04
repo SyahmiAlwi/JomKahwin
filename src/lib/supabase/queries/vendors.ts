@@ -14,8 +14,15 @@ export type Vendor = {
   status: string;
   notes: string;
   budget_category_id: string | null;
+  /** Migration 013 — absent until applied. */
+  due?: string | null;
   created_at: string;
 };
+
+/** Postgres/PostgREST "column does not exist" — migration 013 not applied yet. */
+const missingColumn = (e: { code?: string; message?: string } | null) =>
+  !!e && (e.code === "42703" || e.code === "PGRST204" || /column/i.test(e.message ?? ""));
+const withoutDue = <T extends Record<string, unknown>>(o: T) => { const c: Record<string, unknown> = { ...o }; delete c.due; return c; };
 
 export type VendorInput = {
   name: string;
@@ -26,6 +33,7 @@ export type VendorInput = {
   status: string;
   notes: string;
   budget_category_id: string | null;
+  due?: string | null;
 };
 
 // ── Queries ──────────────────────────────────────────────────
@@ -61,11 +69,9 @@ export function useAddVendor() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) throw new Error("Not authenticated");
-      const { data, error } = await supabase
-        .from("wedding_vendors")
-        .insert({ ...input, wedding_id: weddingId, user_id: user.id })
-        .select()
-        .single();
+      const row = { ...input, wedding_id: weddingId, user_id: user.id };
+      let { data, error } = await supabase.from("wedding_vendors").insert(row).select().single();
+      if (missingColumn(error)) ({ data, error } = await supabase.from("wedding_vendors").insert(withoutDue(row)).select().single());
       if (error) throw error;
       return data as Vendor;
     },
@@ -79,12 +85,10 @@ export function useUpdateVendor() {
   const queryClient = useQueryClient();
   const { weddingId } = useWedding();
   return useMutation({
-    mutationFn: async ({ id, ...fields }: VendorInput & { id: string }) => {
+    mutationFn: async ({ id, ...fields }: Partial<VendorInput> & { id: string }) => {
       const supabase = createClient();
-      const { error } = await supabase
-        .from("wedding_vendors")
-        .update(fields)
-        .eq("id", id);
+      let { error } = await supabase.from("wedding_vendors").update(fields).eq("id", id);
+      if (missingColumn(error)) ({ error } = await supabase.from("wedding_vendors").update(withoutDue(fields)).eq("id", id));
       if (error) throw error;
       return id;
     },

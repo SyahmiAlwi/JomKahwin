@@ -32,13 +32,13 @@ export default function Screen1Welcome() {
       {/* Hero */}
       <div
         className="relative flex-shrink-0 text-center"
-        style={{ background: "linear-gradient(160deg, #13573F 0%, #0F4C3A 50%, #0A3328 100%)", color: "#FBF5E7" }}
+        style={{ background: "linear-gradient(160deg, #9C4D63 0%, #9C4D63 50%, #6E3349 100%)", color: "#FDF5F2" }}
       >
-        <SongketStrip height={10} color="#D8BF85" accent="#9A7B2A" />
+        <SongketStrip height={10} color="#C3D3BE" accent="#6F8A6C" />
         <button
           onClick={handleSkip}
           className="absolute top-4 right-3 h-9 px-3 rounded-lg text-sm font-medium transition-colors hover:bg-white/10"
-          style={{ color: "rgba(235,221,180,0.75)" }}
+          style={{ color: "rgba(250,228,233,0.75)" }}
         >
           {t("onb.skip")}
         </button>
@@ -49,14 +49,14 @@ export default function Screen1Welcome() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         >
-          <div className="flex justify-center mb-4" style={{ color: "#D8BF85" }}>
+          <div className="flex justify-center mb-4" style={{ color: "#C3D3BE" }}>
             <Ico.heart size={28} />
           </div>
           <h1 className="font-heading italic font-semibold leading-[1.05]" style={{ fontSize: 34 }}>
             {t("onb.s1.title1")}<br />
-            <span style={{ color: "#D8BF85" }}>{t("onb.s1.title2")}</span>
+            <span style={{ color: "#C3D3BE" }}>{t("onb.s1.title2")}</span>
           </h1>
-          <p className="max-w-xs mx-auto mt-2" style={{ fontSize: 14.5, lineHeight: 1.5, color: "rgba(235,221,180,0.85)" }}>
+          <p className="max-w-xs mx-auto mt-2" style={{ fontSize: 14.5, lineHeight: 1.5, color: "rgba(250,228,233,0.85)" }}>
             {t("onb.s1.subtitle")}
           </p>
         </motion.div>
@@ -67,7 +67,7 @@ export default function Screen1Welcome() {
         <div className="jk-panel">
           {features.map((f) => (
             <div key={f.title} className="jk-row" style={{ minHeight: 56 }}>
-              <span className="jk-glyph" style={{ background: "rgba(15,76,58,0.08)", color: "#0F4C3A" }}>{f.icon}</span>
+              <span className="jk-glyph" style={{ background: "rgba(156,77,99,0.08)", color: "#9C4D63" }}>{f.icon}</span>
               <div className="flex-1 min-w-0">
                 <div className="jk-row-title" style={{ fontWeight: 600, whiteSpace: "normal" }}>{f.title}</div>
                 <div className="jk-row-sub" style={{ whiteSpace: "normal" }}>{f.desc}</div>

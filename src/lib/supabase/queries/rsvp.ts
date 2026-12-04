@@ -86,6 +86,14 @@ export function useRsvpSettings() {
   });
 }
 
+/** Bride & groom names from the E-Kad settings, or null until both are set. */
+export function useCoupleNames(): { bride: string; groom: string } | null {
+  const { data } = useRsvpSettings();
+  const bride = data?.ekad_bride?.trim();
+  const groom = data?.ekad_groom?.trim();
+  return bride && groom ? { bride, groom } : null;
+}
+
 export function useUpdateRsvpSettings() {
   const queryClient = useQueryClient();
   const { weddingId } = useWedding();

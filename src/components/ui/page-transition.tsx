@@ -3,12 +3,11 @@
 import { useRef } from "react";
 import { usePathname } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
-import { NAV_HREFS } from "@/components/ui/bottom-nav";
+import { groupIndex } from "@/components/ui/bottom-nav";
 
 /** Index of the bottom-nav tab a path belongs to, or -1 for sub-pages (settings, notes…). */
 function tabIndex(path: string) {
-    if (path === "/dashboard") return NAV_HREFS.indexOf("/dashboard");
-    return NAV_HREFS.findIndex((h) => h !== "/dashboard" && path.startsWith(h));
+    return groupIndex(path);
 }
 
 /**

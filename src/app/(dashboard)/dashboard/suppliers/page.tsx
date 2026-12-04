@@ -1,325 +1,204 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState } from "react";
+import Link from "next/link";
 import { Dialog } from "@/components/ui/custom-dialog";
 import { useToast } from "@/components/ui/use-toast";
-import { useWedding } from "@/components/providers/wedding-provider";
-import {
-    useVendors, useAddVendor, useUpdateVendor, useDeleteVendor,
-    type Vendor, type VendorInput,
-} from "@/lib/supabase/queries/vendors";
+import { useVendors, useAddVendor, useUpdateVendor, useDeleteVendor, type Vendor } from "@/lib/supabase/queries/vendors";
 import { useBudgetCategories } from "@/lib/supabase/queries/budget";
-import { useLanguage, useT } from "@/lib/i18n/language-context";
-import { Page, PageHeader, AddButton, Panel, Meter, Stats, Field, Empty, Skeleton, Ico, JK, fmtMyr } from "@/components/ui/jk";
+import { useWedding } from "@/components/providers/wedding-provider";
+import { useUser } from "@/components/providers/user-provider";
+import { createClient } from "@/lib/supabase/client";
+import { logActivity } from "@/lib/activity-log";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { usePlanner } from "@/lib/planner-store";
+import { Page, ScreenHeader, Pill, Btn, SheetField, inputSty, Skeleton, Ico, fmtMyr } from "@/components/ui/jk";
+import { chipBtn } from "@/lib/tentatif";
+import { waNumber } from "@/lib/supabase/queries/rsvp";
 
-type Category = "Katering" | "Fotografi" | "Videografi" | "Dekorasi" | "Busana" | "Pelamin" | "Hiburan" | "Lain-lain";
-type Status = "Booked" | "Contacted" | "Shortlisted";
+/* Vendor & Bayaran — 1:1 with the artifact's VendorScreen + VendorPkgLink. */
 
-const CATEGORIES: Category[] = ["Katering", "Fotografi", "Videografi", "Dekorasi", "Busana", "Pelamin", "Hiburan", "Lain-lain"];
-
-/** One tone per category, drawn from the royal palette family. */
-const CATEGORY_TONE: Record<Category, string> = {
-    Katering:    "#9A7B2A",
-    Fotografi:   "#1F5E7A",
-    Videografi:  "#3E4C7A",
-    Dekorasi:    "#9B2D5A",
-    Busana:      "#6B3A7A",
-    Pelamin:     "#7A1F1F",
-    Hiburan:     "#1A6650",
-    "Lain-lain": "#6B6045",
-};
-
-const STATUS_TONE: Record<Status, { bg: string; color: string }> = {
-    Booked:      { bg: "rgba(63,168,106,0.15)", color: "#1F6B3D" },
-    Contacted:   { bg: "rgba(31,143,181,0.13)", color: "#0F5E7A" },
-    Shortlisted: { bg: "rgba(232,185,49,0.16)", color: "#7A5C0B" },
-};
-
-const EMPTY_FORM: {
-    name: string;
-    category: Category;
-    phone: string;
-    estimated_price: string;
-    amount_paid: string;
-    status: Status;
-    notes: string;
-    budget_category_id: string;
-} = {
-    name: "",
-    category: "Katering",
-    phone: "",
-    estimated_price: "",
-    amount_paid: "",
-    status: "Shortlisted",
-    notes: "",
-    budget_category_id: "",
-};
+const BULAN = ["Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ogos", "Sep", "Okt", "Nov", "Dis"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export default function SuppliersPage() {
-    const { isLoading: weddingLoading } = useWedding();
-    const { data: vendors = [], isLoading: vendorsLoading } = useVendors();
-    const { data: budgetCategories = [] } = useBudgetCategories();
-    const t = useT();
-    const { lang } = useLanguage();
+  const { toast } = useToast();
+  const { weddingId, isLoading: weddingLoading } = useWedding();
+  const { user } = useUser();
+  const { lang } = useLanguage();
+  const en = lang === "en";
+  const L = (ms: string, e: string) => (en ? e : ms);
+  const { data: vendors = [], isLoading } = useVendors();
+  const { data: categories = [] } = useBudgetCategories();
+  const addVendor = useAddVendor();
+  const updateVendor = useUpdateVendor();
+  const deleteVendor = useDeleteVendor();
+  const [pkgs] = usePlanner<unknown[]>("pkgs", []);
 
-    const addVendorMutation    = useAddVendor();
-    const updateVendorMutation = useUpdateVendor();
-    const deleteVendorMutation = useDeleteVendor();
+  const [modal, setModal] = useState<null | "new" | { pay: Vendor }>(null);
+  const [form, setForm] = useState({ name: "", cat: "", total: "", paid: "", due: "", phone: "", budget: "" });
+  const [payAmt, setPayAmt] = useState("");
 
-    const [search, setSearch] = useState("");
-    const [activeCategory, setActiveCategory] = useState<Category | "Semua">("Semua");
-    const [isDialogOpen, setIsDialogOpen] = useState(false);
-    const [editingVendorId, setEditingVendorId] = useState<string | null>(null);
-    const [form, setForm] = useState(EMPTY_FORM);
-    const { toast } = useToast();
+  const total = vendors.reduce((s, v) => s + (v.estimated_price || 0), 0);
+  const paid = vendors.reduce((s, v) => s + Math.min(v.amount_paid || 0, v.estimated_price || 0), 0);
+  const bal = total - paid;
+  const pct = total ? Math.round((paid / total) * 100) : 0;
+  const sorted = [...vendors].sort((a, b) => {
+    const ab = a.estimated_price - a.amount_paid > 0, bb = b.estimated_price - b.amount_paid > 0;
+    if (ab !== bb) return ab ? -1 : 1;
+    return (a.due || "9999").localeCompare(b.due || "9999");
+  });
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const fmtTarikh = (iso: string) => { const d = new Date(iso + "T00:00:00"); return `${d.getDate()} ${(en ? MONTHS : BULAN)[d.getMonth()]} ${d.getFullYear()}`; };
 
-    const filtered = useMemo(() => vendors.filter(v => {
-        const matchCat    = activeCategory === "Semua" || v.category === activeCategory;
-        const matchSearch = v.name.toLowerCase().includes(search.toLowerCase());
-        return matchCat && matchSearch;
-    }), [vendors, activeCategory, search]);
+  const save = async () => {
+    if (!form.name.trim()) { toast({ title: L("Sila isi nama vendor", "Please enter the vendor's name"), variant: "error" }); return; }
+    const t = Number(form.total) || 0, p = Number(form.paid) || 0;
+    try {
+      await addVendor.mutateAsync({
+        name: form.name.trim(), category: form.cat.trim(), phone: form.phone.replace(/[^\d+]/g, ""),
+        estimated_price: t, amount_paid: p, status: p > 0 ? "Booked" : "Shortlisted", notes: "",
+        budget_category_id: form.budget || null, due: form.due || null,
+      });
+      toast({ title: L("Vendor ditambah", "Vendor added"), variant: "success" });
+      if (weddingId && user) await logActivity({ supabase: createClient(), weddingId, userId: user.id, action: "vendor.add", entityType: "vendor", entityName: form.name.trim() });
+      setModal(null);
+      setForm({ name: "", cat: "", total: "", paid: "", due: "", phone: "", budget: "" });
+    } catch (err) {
+      toast({ title: L("Ralat", "Error"), description: err instanceof Error ? err.message : "", variant: "error" });
+    }
+  };
 
-    const countByCat = useMemo(() => {
-        const m: Record<string, number> = {};
-        for (const v of vendors) m[v.category] = (m[v.category] ?? 0) + 1;
-        return m;
-    }, [vendors]);
+  const pay = async (v: Vendor) => {
+    const amt = Number(payAmt) || 0;
+    if (amt <= 0) return;
+    try {
+      await updateVendor.mutateAsync({ id: v.id, amount_paid: Math.min(v.estimated_price || Infinity, (v.amount_paid || 0) + amt), status: "Booked" });
+      toast({ title: L("Bayaran direkod", "Payment recorded"), variant: "success" });
+      setModal(null);
+      setPayAmt("");
+    } catch (err) {
+      toast({ title: L("Ralat", "Error"), description: err instanceof Error ? err.message : "", variant: "error" });
+    }
+  };
 
-    const totalEstimated = vendors.reduce((s, v) => s + v.estimated_price, 0);
-    const totalPaid      = vendors.reduce((s, v) => s + v.amount_paid, 0);
-    const paidPct        = totalEstimated > 0 ? Math.round((totalPaid / totalEstimated) * 100) : 0;
-    const bookedCount    = vendors.filter(v => v.status === "Booked").length;
+  if (weddingLoading || isLoading) return <Skeleton rows={4} />;
 
-    const openAdd = () => {
-        setEditingVendorId(null);
-        setForm(EMPTY_FORM);
-        setIsDialogOpen(true);
-    };
+  return (
+    <Page>
+      <div data-screen-label="Vendor">
+        <ScreenHeader title={L("Vendor & Bayaran", "Vendors & Payments")} subtitle={L("Deposit, baki dan tarikh bayar setiap vendor", "Deposits, balances and due dates for every vendor")} />
 
-    const openEdit = (v: Vendor) => {
-        setEditingVendorId(v.id);
-        setForm({
-            name:               v.name,
-            category:           v.category as Category,
-            phone:              v.phone,
-            estimated_price:    String(v.estimated_price),
-            amount_paid:        String(v.amount_paid),
-            status:             v.status as Status,
-            notes:              v.notes,
-            budget_category_id: v.budget_category_id ?? "",
-        });
-        setIsDialogOpen(true);
-    };
+        <div style={{ borderRadius: 22, padding: "18px 18px 16px", color: "#FDF5F2", backgroundColor: "#9C4D63", backgroundImage: "linear-gradient(135deg, #9C4D63 0%, #86405A 100%)", boxShadow: "0 12px 28px rgba(110,51,73,0.25)" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 10 }}>
+            {([[L("Jumlah kontrak", "Contract total"), total], [L("Dah bayar", "Paid"), paid], [L("Baki", "Balance"), bal]] as const).map(([l, v]) => (
+              <div key={l}>
+                <div style={{ fontSize: 10.5, letterSpacing: 1, textTransform: "uppercase", color: "#F3DED8" }}>{l}</div>
+                <div className="font-heading" style={{ fontSize: 20, marginTop: 4, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{fmtMyr(v)}</div>
+              </div>
+            ))}
+          </div>
+          <div style={{ height: 6, borderRadius: 3, background: "rgba(255,255,255,0.2)", marginTop: 14, overflow: "hidden" }}>
+            <div style={{ height: "100%", width: pct + "%", background: "#C3D3BE", borderRadius: 3 }} />
+          </div>
+          <div style={{ fontSize: 11.5, color: "#F3DED8", marginTop: 6 }}>{pct}% {L("dibayar", "paid")} · {vendors.length} vendor</div>
+        </div>
 
-    const handleSave = async () => {
-        if (!form.name.trim()) return;
-        const entry: VendorInput = {
-            name:               form.name,
-            category:           form.category,
-            phone:              form.phone,
-            estimated_price:    parseFloat(form.estimated_price) || 0,
-            amount_paid:        parseFloat(form.amount_paid) || 0,
-            status:             form.status,
-            notes:              form.notes,
-            budget_category_id: form.budget_category_id || null,
-        };
-        try {
-            if (editingVendorId) {
-                await updateVendorMutation.mutateAsync({ id: editingVendorId, ...entry });
-                toast({ title: t("common.success"), description: t("vendors.updatedToast"), variant: "success" });
-            } else {
-                await addVendorMutation.mutateAsync(entry);
-                toast({ title: t("common.success"), description: t("vendors.addedToast"), variant: "success" });
-            }
-            setIsDialogOpen(false);
-        } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : t("common.error");
-            toast({ title: t("common.error"), description: msg, variant: "error" });
-        }
-    };
+        <div className="jk-sec">
+          <span className="jk-sec-line" />
+          <h2 className="jk-sec-label">{L("Senarai Vendor", "Vendor List")}</h2>
+          <button className="jk-sec-action" onClick={() => setModal("new")}>{L("Tambah", "Add")} <Ico.chevron size={12} /></button>
+        </div>
 
-    const handleDelete = async (id: string) => {
-        if (!confirm(t("vendors.confirmDelete"))) return;
-        try {
-            await deleteVendorMutation.mutateAsync(id);
-            toast({ title: t("common.success"), description: t("vendors.deletedToast"), variant: "success" });
-            setIsDialogOpen(false);
-        } catch {
-            toast({ title: t("common.error"), description: t("vendors.deleteFail"), variant: "error" });
-        }
-    };
+        <div style={{ padding: "0 0 12px" }}>
+          <Link href="/dashboard/pakej" className="tap no-underline" style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 14, border: "1px dashed rgba(156,77,99,0.3)", background: "#fff", cursor: "pointer", textAlign: "left" }}>
+            <CompareIco />
+            <span style={{ flex: 1, fontSize: 13.5, color: "#2E1F24" }}><b>{L("Banding Pakej", "Compare Packages")}</b> <span style={{ color: "#7A6168" }}>· {pkgs.length} {L("pakej", "packages")}</span></span>
+            <Ico.chevron size={16} color="#7A6168" />
+          </Link>
+        </div>
 
-    const isSaving = addVendorMutation.isPending || updateVendorMutation.isPending;
-
-    if (weddingLoading || vendorsLoading) return <Skeleton />;
-
-    return (
-        <Page>
-            <PageHeader
-                back="/dashboard"
-                title={t("vendors.title")}
-                meta={`${vendors.length} ${t("vendors.totalVendors").toLowerCase()} · ${bookedCount} ${t("vendors.booked").toLowerCase()}`}
-                action={<AddButton label="Vendor" onClick={openAdd} />}
-            />
-
-            <Panel>
-                <Stats
-                    items={[
-                        { label: t("vendors.paid"), value: fmtMyr(totalPaid), color: JK.emerald },
-                        { label: t("vendors.field.estimatedPrice"), value: fmtMyr(totalEstimated) },
-                        { label: lang === "en" ? "Balance" : "Baki", value: fmtMyr(Math.max(0, totalEstimated - totalPaid)), color: JK.goldDeep },
-                    ]}
-                />
-                <div className="flex items-center gap-2" style={{ padding: "0 12px 11px" }}>
-                    <Meter pct={paidPct} className="flex-1" />
-                    <span className="jk-num" style={{ fontSize: 11.5 }}>{paidPct}%</span>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 10 }}>
+          {sorted.map((v) => {
+            const b = Math.max(0, (v.estimated_price || 0) - (v.amount_paid || 0));
+            const p = v.estimated_price ? Math.min(100, Math.round((v.amount_paid / v.estimated_price) * 100)) : 0;
+            const overdue = b > 0 && v.due && new Date(v.due + "T00:00:00") < today;
+            const wa = waNumber(v.phone);
+            return (
+              <div key={v.id} style={{ background: "#fff", borderRadius: 16, padding: "14px 14px 12px", border: "1px solid rgba(156,77,99,0.08)", boxShadow: "0 4px 14px rgba(156,77,99,0.05)" }}>
+                <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                  <div style={{ width: 40, height: 40, borderRadius: 12, background: b ? "#F8E9E4" : "#E6EEE3", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    <Ico.store size={20} color={b ? "#9C4D63" : "#6F8A6C"} />
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 14.5, fontWeight: 600, color: "#2E1F24" }}>{v.name}</div>
+                    <div style={{ fontSize: 12, color: "#7A6168", marginTop: 1 }}>{v.category}</div>
+                  </div>
+                  {b === 0 && v.estimated_price > 0 ? <Pill tone="emerald">{L("Lunas", "Paid off")}</Pill> : overdue ? <Pill tone="rose">{L("Lewat", "Overdue")}</Pill> : null}
                 </div>
-            </Panel>
+                <div style={{ height: 4, borderRadius: 2, background: "rgba(156,77,99,0.08)", margin: "12px 0 8px", overflow: "hidden" }}>
+                  <div style={{ height: "100%", width: p + "%", background: b ? "#D4738A" : "#7E9C7A" }} />
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#7A6168", gap: 8 }}>
+                  <span><strong style={{ color: "#2E1F24" }}>{fmtMyr(v.amount_paid)}</strong> / {fmtMyr(v.estimated_price)}</span>
+                  {b > 0 && <span>{L("Baki", "Balance")} <strong style={{ color: "#A8566C" }}>{fmtMyr(b)}</strong>{v.due ? ` · ${fmtTarikh(v.due)}` : ""}</span>}
+                </div>
+                <div style={{ display: "flex", gap: 6, marginTop: 12, flexWrap: "wrap" }}>
+                  {b > 0 && (
+                    <button onClick={() => { setPayAmt(""); setModal({ pay: v }); }} className="tap" style={chipBtn(true)}>
+                      <Ico.plus size={13} sw={2.2} color="#FDF5F2" /> {L("Rekod bayaran", "Record payment")}
+                    </button>
+                  )}
+                  {wa && <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" style={chipBtn(false)}>WhatsApp</a>}
+                  <button onClick={() => { if (confirm(L("Padam vendor ini?", "Delete this vendor?"))) deleteVendor.mutate(v.id); }} className="tap" style={{ ...chipBtn(false), marginLeft: "auto", color: "#B39CA2" }} aria-label={L("Padam", "Delete")}>
+                    <Ico.trash size={13} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+          {vendors.length === 0 && <div style={{ textAlign: "center", color: "#7A6168", fontSize: 13, padding: 24 }}>{L("Belum ada vendor.", "No vendors yet.")}</div>}
+        </div>
+      </div>
 
-            {vendors.length > 0 && (
-                <>
-                    <div className="relative mt-3 mb-2">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: JK.ink300 }}><Ico.search /></span>
-                        <input
-                            className="jk-input"
-                            style={{ paddingLeft: 36, height: 40 }}
-                            value={search}
-                            onChange={e => setSearch(e.target.value)}
-                            placeholder={t("vendors.searchPlaceholder")}
-                            aria-label={t("vendors.searchPlaceholder")}
-                        />
-                    </div>
-                    <div className="jk-chips mb-3" role="group" aria-label="Tapis kategori">
-                        <button type="button" className="jk-chip" aria-pressed={activeCategory === "Semua"} onClick={() => setActiveCategory("Semua")}>
-                            {t("common.all")} <span className="jk-chip-count">{vendors.length}</span>
-                        </button>
-                        {CATEGORIES.filter(c => countByCat[c]).map(cat => (
-                            <button key={cat} type="button" className="jk-chip" aria-pressed={activeCategory === cat} onClick={() => setActiveCategory(cat)}>
-                                <span className="jk-dot" style={{ background: CATEGORY_TONE[cat] }} />
-                                {t(`vendorCat.${cat}`)}
-                                <span className="jk-chip-count">{countByCat[cat]}</span>
-                            </button>
-                        ))}
-                    </div>
-                </>
-            )}
+      {/* New vendor (artifact NewItemModal 'vendor-new') */}
+      <Dialog isOpen={modal === "new"} onClose={() => setModal(null)} title={L("Vendor Baharu", "New Vendor")}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <SheetField label={L("Nama vendor", "Vendor name")}><input style={inputSty} placeholder={L("cth: Katering Seri Rasa", "e.g. Seri Rasa Catering")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></SheetField>
+          <SheetField label={L("Kategori", "Category")}><input style={inputSty} placeholder={L("cth: Katering", "e.g. Catering")} value={form.cat} onChange={(e) => setForm({ ...form, cat: e.target.value })} /></SheetField>
+          <SheetField label={L("Jumlah kontrak (RM)", "Contract total (RM)")}><input style={inputSty} type="number" inputMode="decimal" value={form.total} onChange={(e) => setForm({ ...form, total: e.target.value })} /></SheetField>
+          <SheetField label={L("Deposit dibayar (RM)", "Deposit paid (RM)")}><input style={inputSty} type="number" inputMode="decimal" value={form.paid} onChange={(e) => setForm({ ...form, paid: e.target.value })} /></SheetField>
+          <SheetField label={L("Tarikh bayar baki", "Balance due date")}><input style={inputSty} type="date" value={form.due} onChange={(e) => setForm({ ...form, due: e.target.value })} /></SheetField>
+          <SheetField label={L("No. WhatsApp (pilihan)", "WhatsApp no. (optional)")}><input style={inputSty} type="tel" inputMode="tel" placeholder="60123456789" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></SheetField>
+          {categories.length > 0 && (
+            <SheetField label={L("Kategori bajet (pilihan)", "Budget category (optional)")}>
+              <select style={inputSty} value={form.budget} onChange={(e) => setForm({ ...form, budget: e.target.value })}>
+                <option value="">{L("Tiada", "None")}</option>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </SheetField>
+          )}
+          <div style={{ marginTop: 8 }}><Btn kind="primary" full onClick={save} disabled={addVendor.isPending}>{L("Simpan", "Save")}</Btn></div>
+        </div>
+      </Dialog>
 
-            <Panel className={vendors.length ? undefined : "mt-3"}>
-                {filtered.length === 0 ? (
-                    <Empty
-                        title={t("vendors.noResults")}
-                        body={search ? t("vendors.noResultsFor", { term: search }) : t("vendors.pressToStart")}
-                    >
-                        {!search && (
-                            <button className="jk-btn jk-btn-primary jk-btn-sm" onClick={openAdd}><Ico.plus size={15} /> {t("vendors.addButton")}</button>
-                        )}
-                    </Empty>
-                ) : (
-                    filtered.map((vendor) => {
-                        const tone = CATEGORY_TONE[vendor.category as Category] ?? JK.ink500;
-                        const st = STATUS_TONE[vendor.status as Status] ?? STATUS_TONE.Shortlisted;
-                        const pct = vendor.estimated_price > 0 ? Math.round((vendor.amount_paid / vendor.estimated_price) * 100) : 0;
-                        const linked = budgetCategories.find(c => c.id === vendor.budget_category_id);
-                        return (
-                            <button key={vendor.id} type="button" className="jk-row" onClick={() => openEdit(vendor)} style={{ alignItems: "flex-start", paddingTop: 10, paddingBottom: 10 }}>
-                                <span
-                                    className="jk-glyph"
-                                    style={{ background: `${tone}16`, color: tone, fontSize: 13, fontWeight: 700, marginTop: 1 }}
-                                    aria-hidden
-                                >
-                                    {vendor.name.charAt(0).toUpperCase()}
-                                </span>
-                                <div className="flex-1 min-w-0">
-                                    <div className="flex items-center gap-2">
-                                        <span className="jk-row-title flex-1 min-w-0">{vendor.name}</span>
-                                        <span className="jk-tag" style={{ background: st.bg, color: st.color }}>{t(`vendorStatus.${vendor.status as Status}`)}</span>
-                                    </div>
-                                    <div className="jk-row-sub">
-                                        {t(`vendorCat.${vendor.category as Category}`)}
-                                        {linked ? ` · ${linked.name}` : ""}
-                                        {vendor.phone ? ` · ${vendor.phone}` : ""}
-                                    </div>
-                                    {vendor.estimated_price > 0 && (
-                                        <div className="flex items-center gap-2 mt-1.5">
-                                            <Meter pct={pct} color="#3FA86A" className="flex-1" />
-                                            <span style={{ fontSize: 11, color: JK.ink500, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
-                                                <span className="jk-num" style={{ fontSize: 11.5 }}>{fmtMyr(vendor.amount_paid)}</span> / {fmtMyr(vendor.estimated_price)}
-                                            </span>
-                                        </div>
-                                    )}
-                                </div>
-                            </button>
-                        );
-                    })
-                )}
-            </Panel>
+      {/* Record payment (artifact NewItemModal 'pay') */}
+      <Dialog isOpen={!!modal && typeof modal === "object"} onClose={() => setModal(null)} title={L("Rekod Bayaran", "Record Payment")}>
+        {modal && typeof modal === "object" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <SheetField label={L("Jumlah dibayar (RM)", "Amount paid (RM)")}><input style={inputSty} type="number" inputMode="decimal" value={payAmt} onChange={(e) => setPayAmt(e.target.value)} autoFocus /></SheetField>
+            <div style={{ marginTop: 8 }}><Btn kind="primary" full onClick={() => pay(modal.pay)} disabled={updateVendor.isPending}>{L("Simpan", "Save")}</Btn></div>
+          </div>
+        )}
+      </Dialog>
+    </Page>
+  );
+}
 
-            <Dialog
-                isOpen={isDialogOpen}
-                onClose={() => setIsDialogOpen(false)}
-                title={editingVendorId ? t("vendors.dialog.editTitle") : t("vendors.dialog.addTitle")}
-            >
-                <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="jk-form">
-                    <Field label={t("vendors.form.name")}>
-                        <input className="jk-input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder={t("vendors.form.namePlaceholder")} required />
-                    </Field>
-                    <div className="jk-form-row">
-                        <Field label={t("vendors.form.category")}>
-                            <select className="jk-input" value={form.category} onChange={e => setForm({ ...form, category: e.target.value as Category })}>
-                                {CATEGORIES.map(c => <option key={c} value={c}>{t(`vendorCat.${c}`)}</option>)}
-                            </select>
-                        </Field>
-                        <Field label={t("vendors.form.status")}>
-                            <select className="jk-input" value={form.status} onChange={e => setForm({ ...form, status: e.target.value as Status })}>
-                                <option value="Shortlisted">{t("vendorStatus.Shortlisted")}</option>
-                                <option value="Contacted">{t("vendorStatus.Contacted")}</option>
-                                <option value="Booked">{t("vendorStatus.Booked")}</option>
-                            </select>
-                        </Field>
-                    </div>
-                    <div className="jk-form-row">
-                        <Field label={t("vendors.form.estimated")}>
-                            <input className="jk-input" type="number" inputMode="numeric" min="0" placeholder="0" value={form.estimated_price} onChange={e => setForm({ ...form, estimated_price: e.target.value })} />
-                        </Field>
-                        <Field label={t("vendors.form.paid")}>
-                            <input className="jk-input" type="number" inputMode="numeric" min="0" placeholder="0" value={form.amount_paid} onChange={e => setForm({ ...form, amount_paid: e.target.value })} />
-                        </Field>
-                    </div>
-                    <div className="jk-form-row">
-                        <Field label={t("vendors.form.phone")}>
-                            <input className="jk-input" type="tel" inputMode="tel" placeholder="012-3456789" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
-                        </Field>
-                        <Field label={t("vendors.form.budgetLink")}>
-                            <select className="jk-input" value={form.budget_category_id} onChange={e => setForm({ ...form, budget_category_id: e.target.value })}>
-                                <option value="">{t("vendors.form.budgetLinkNone")}</option>
-                                {budgetCategories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                            </select>
-                        </Field>
-                    </div>
-                    {form.budget_category_id && (
-                        <p style={{ fontSize: 11.5, color: JK.emerald, marginTop: -4 }}>{t("vendors.form.budgetLinkHint")}</p>
-                    )}
-                    <Field label={t("vendors.form.notes")}>
-                        <input className="jk-input" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder={t("vendors.form.notesPlaceholder")} />
-                    </Field>
-                    <div className="flex gap-2">
-                        {editingVendorId && (
-                            <button
-                                type="button"
-                                className="jk-btn jk-btn-danger"
-                                onClick={() => handleDelete(editingVendorId)}
-                                disabled={deleteVendorMutation.isPending}
-                                aria-label={t("common.delete")}
-                            >
-                                <Ico.trash size={15} />
-                            </button>
-                        )}
-                        <button type="submit" className="jk-btn jk-btn-primary flex-1" disabled={isSaving}>
-                            {isSaving ? t("common.saving") : editingVendorId ? t("vendors.form.submitEdit") : t("vendors.form.submitAdd")}
-                        </button>
-                    </div>
-                </form>
-            </Dialog>
-        </Page>
-    );
+function CompareIco({ size = 20, color = "#9C4D63" }: { size?: number; color?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="3" y="4" width="7" height="16" rx="1.5" /><rect x="14" y="4" width="7" height="16" rx="1.5" /><path d="M5.5 9h2M5.5 13h2M16.5 9h2M16.5 13h2" />
+    </svg>
+  );
 }

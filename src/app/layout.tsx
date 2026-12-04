@@ -1,24 +1,24 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
+import { Bodoni_Moda, Jost } from "next/font/google";
 import "./globals.css";
 import clsx from "clsx";
 
-const cormorant = Cormorant_Garamond({
+const bodoni = Bodoni_Moda({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
   style: ["normal", "italic"],
+  axes: ["opsz"],
   variable: "--font-heading",
   display: "swap",
 });
 
-const jakarta = Plus_Jakarta_Sans({
+const jost = Jost({
   subsets: ["latin"],
   variable: "--font-body",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "JomKahwin!",
+  title: "the.syinfinity — Rancang Kahwin & Emcee",
   description: "Apps perancang perkahwinan yang minimalis, teratur, dan memudahkan.",
   manifest: "/manifest.json",
   icons: {
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0F4C3A",
+  themeColor: "#FDF5F2",
   viewportFit: "cover",
   width: "device-width",
   initialScale: 1,
@@ -52,7 +52,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ms" suppressHydrationWarning>
-      <body className={clsx(cormorant.variable, jakarta.variable, "antialiased font-body bg-background text-foreground")}>
+      <body className={clsx(bodoni.variable, jost.variable, "antialiased font-body bg-background text-foreground")}>
         <LanguageProvider>
           <QueryProvider>
             <ToastProvider>

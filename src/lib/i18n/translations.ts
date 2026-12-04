@@ -53,10 +53,10 @@ const ms: Dict = {
   "language.en": "English",
 
   // ── Dashboard layout / sidebar ──────────────────────────────
-  "brand.title": "JomKahwin!",
+  "brand.title": "the.syinfinity",
   "brand.tagline": "Rancang majlis perkahwinan impian anda bersama-sama, dari bajet hingga tetamu.",
   "brand.taglineShort": "Rancang majlis impian anda.",
-  "brand.version": "JomKahwin! v1.0",
+  "brand.version": "the.syinfinity v1.0",
   "sidebar.role": "Perancang Perkahwinan",
   "sidebar.guest": "Tetamu",
   "sidebar.closeMenu": "Tutup menu",
@@ -572,7 +572,7 @@ const ms: Dict = {
   "onb.s1.footer": "Percuma sepenuhnya · Tiada kad kredit diperlukan",
 
   "onb.s2.title": "Apa benda yang buat pening dalam merancang majlis?",
-  "onb.s2.subtitle": "Jujur je, kita tailor JomKahwin! untuk anda.",
+  "onb.s2.subtitle": "Jujur je, kita tailor the.syinfinity untuk anda.",
   "onb.s2.skipSoft": "Eh, skip je",
   "onb.s2.next": "Seterusnya",
 
@@ -589,7 +589,7 @@ const ms: Dict = {
   "onb.s4.card.4": "Checklist berlambak, aku taktahu start dari mana",
   "onb.s4.card.5": "RSVP Guest list besar gedabak. Siapa confirm siapa pending??? Keliru.",
 
-  "onb.s5.title": "Macam mana JomKahwin selesaikan masalah ni?",
+  "onb.s5.title": "Macam mana the.syinfinity selesaikan masalah ni?",
   "onb.s5.subtitle": "Kami paham pain points korang. Tengok solutions kami:",
   "onb.s5.problem": "Masalah",
   "onb.s5.cta": "Jom Tengok Demo!",
@@ -630,7 +630,7 @@ const ms: Dict = {
   "onb.s10.copied": "Disalin!",
   "onb.s10.dashboard": "Lihat Dashboard!",
   "onb.s10.shareTitle": "Bajet Majlis Kita!",
-  "onb.s10.shareText": "Sayang, ini budget majlis kita. I guna JomKahwin je untuk kita organize everything <3 {url}",
+  "onb.s10.shareText": "Sayang, ini budget majlis kita. I guna the.syinfinity je untuk kita organize everything <3 {url}",
 
   "onb.keep.title": "Simpan contoh bajet anda?",
   "onb.keep.subtitle": "Sambung dari sini atau start fresh dengan bajet kosong.",
@@ -824,10 +824,10 @@ const en: Dict = {
   "language.en": "English",
 
   // Dashboard layout / sidebar
-  "brand.title": "JomKahwin!",
+  "brand.title": "the.syinfinity",
   "brand.tagline": "Plan your dream wedding together, from budget to guests.",
   "brand.taglineShort": "Plan your dream wedding.",
-  "brand.version": "JomKahwin! v1.0",
+  "brand.version": "the.syinfinity v1.0",
   "sidebar.role": "Wedding Planner",
   "sidebar.guest": "Guest",
   "sidebar.closeMenu": "Close menu",
@@ -1336,7 +1336,7 @@ const en: Dict = {
   "onb.s1.footer": "Completely free · No credit card required",
 
   "onb.s2.title": "What's giving you a headache while planning?",
-  "onb.s2.subtitle": "Be honest — we'll tailor JomKahwin! for you.",
+  "onb.s2.subtitle": "Be honest — we'll tailor the.syinfinity for you.",
   "onb.s2.skipSoft": "Skip for now",
   "onb.s2.next": "Next",
 
@@ -1353,7 +1353,7 @@ const en: Dict = {
   "onb.s4.card.4": "Massive checklist — no clue where to start.",
   "onb.s4.card.5": "Huge RSVP list. Who's confirmed, who's pending? So confusing.",
 
-  "onb.s5.title": "How does JomKahwin fix this?",
+  "onb.s5.title": "How does the.syinfinity fix this?",
   "onb.s5.subtitle": "We hear your pain points. Here are our solutions:",
   "onb.s5.problem": "Problem",
   "onb.s5.cta": "Show me the demo!",
@@ -1394,7 +1394,7 @@ const en: Dict = {
   "onb.s10.copied": "Copied!",
   "onb.s10.dashboard": "Go to dashboard!",
   "onb.s10.shareTitle": "Our wedding budget!",
-  "onb.s10.shareText": "Sayang, here's our wedding budget. I'm using JomKahwin to keep us organised <3 {url}",
+  "onb.s10.shareText": "Sayang, here's our wedding budget. I'm using the.syinfinity to keep us organised <3 {url}",
 
   "onb.keep.title": "Save your demo budget?",
   "onb.keep.subtitle": "Continue from here or start fresh with an empty budget.",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Dialog } from "@/components/ui/custom-dialog";
 import { useToast } from "@/components/ui/use-toast";
 import {
@@ -8,8 +8,6 @@ import {
   useAddEvent,
   useUpdateEvent,
   useDeleteEvent,
-  calcDaysLeft,
-  formatDate,
   type DbEvent,
 } from "@/lib/supabase/queries/events";
 import { useWedding } from "@/components/providers/wedding-provider";
@@ -18,21 +16,43 @@ import { createClient } from "@/lib/supabase/client";
 import { logActivity } from "@/lib/activity-log";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { SongketStrip } from "@/components/ui/songket-strip";
-import { Page, PageHeader, AddButton, Panel, Field, Empty, Skeleton, Ico, JK } from "@/components/ui/jk";
+import { Page, ScreenHeader, DashedAdd, Pill, Btn, SheetField, inputSty, Skeleton, Ico, fmtMyr, type PillTone } from "@/components/ui/jk";
 
-const EVENT_TYPES = ["Nikah", "Tunang", "Resepsi"] as const;
-const TYPE_TONE: Record<string, string> = { Nikah: "#0F4C3A", Tunang: "#7A1F1F", Resepsi: "#9A7B2A" };
+/* Majlis — 1:1 with the artifact's MajlisScreen / MajlisCard / EventModal. */
 
-type EventForm = { name: string; date: string; type: string };
-const EMPTY_FORM: EventForm = { name: "", date: "", type: EVENT_TYPES[0] };
+const EVENT_TYPES = ["Tunang", "Nikah", "Resepsi", "Bertandang", "Lain"] as const;
+const KIND_STYLE: Record<string, { strip: string; tag: PillTone }> = {
+  Tunang: { strip: "#C26F84", tag: "rose" },
+  Nikah: { strip: "#9C4D63", tag: "emerald" },
+  Resepsi: { strip: "#88A385", tag: "gold" },
+  Bertandang: { strip: "#B4687D", tag: "rose" },
+};
+const KIND_LABEL: Record<string, [string, string]> = {
+  Tunang: ["Tunang", "Engagement"],
+  Nikah: ["Akad Nikah", "Solemnisation"],
+  Resepsi: ["Bersanding", "Reception"],
+  Bertandang: ["Bertandang", "Groom's reception"],
+  Lain: ["Lain-lain", "Other"],
+};
+const HARI = [["Ahad", "Sun"], ["Isnin", "Mon"], ["Selasa", "Tue"], ["Rabu", "Wed"], ["Khamis", "Thu"], ["Jumaat", "Fri"], ["Sabtu", "Sat"]];
+const BULAN = [["Jan", "Jan"], ["Feb", "Feb"], ["Mac", "Mar"], ["Apr", "Apr"], ["Mei", "May"], ["Jun", "Jun"], ["Jul", "Jul"], ["Ogos", "Aug"], ["Sep", "Sep"], ["Okt", "Oct"], ["Nov", "Nov"], ["Dis", "Dec"]];
 
-type T = (k: string, v?: Record<string, string | number>) => string;
+type Form = { name: string; date: string; type: string; time: string; venue: string; guests: string; budget: string };
+const EMPTY: Form = { name: "", date: "", type: "Nikah", time: "", venue: "", guests: "", budget: "" };
 
-function DaysTag({ days, t }: { days: number; t: T }) {
-  if (days < 0) return <span className="jk-tag" style={{ background: "rgba(107,96,69,0.1)", color: JK.ink500 }}>{t("majlis.passed")}</span>;
-  if (days === 0) return <span className="jk-tag" style={{ background: JK.emerald, color: JK.cream }}>{t("majlis.today")}</span>;
-  const tone = days <= 30 ? { bg: JK.roseSoft, c: JK.rose } : days <= 90 ? { bg: "rgba(201,169,97,0.18)", c: "#7A5C0B" } : { bg: JK.emeraldSoft, c: JK.emerald };
-  return <span className="jk-tag" style={{ background: tone.bg, color: tone.c }}>{t("majlis.daysLeft", { days })}</span>;
+function countdown(iso: string) {
+  const diff = Math.max(0, new Date(iso + "T00:00:00").getTime() - Date.now());
+  return { d: Math.floor(diff / 86400000), h: Math.floor((diff % 86400000) / 3600000), m: Math.floor((diff % 3600000) / 60000), total: diff };
+}
+function useCountdown(iso: string | null) {
+  const [t, setT] = useState(() => (iso ? countdown(iso) : { d: 0, h: 0, m: 0, total: 0 }));
+  useEffect(() => {
+    if (!iso) return;
+    setT(countdown(iso));
+    const id = setInterval(() => setT(countdown(iso)), 1000);
+    return () => clearInterval(id);
+  }, [iso]);
+  return t;
 }
 
 export default function MajlisPage() {
@@ -40,212 +60,251 @@ export default function MajlisPage() {
   const { weddingId, isLoading: weddingLoading } = useWedding();
   const { user } = useUser();
   const { lang, t } = useLanguage();
+  const en = lang === "en";
+  const L = (ms: string, e: string) => (en ? e : ms);
   const { data: events = [], isLoading } = useEvents();
   const addEvent = useAddEvent();
   const updateEvent = useUpdateEvent();
   const deleteEvent = useDeleteEvent();
 
-  // Dialog state: null = closed, "add" = add mode, DbEvent = edit mode
+  const [detail, setDetail] = useState<DbEvent | null>(null);
   const [dialog, setDialog] = useState<null | "add" | DbEvent>(null);
-  const [form, setForm] = useState<EventForm>(EMPTY_FORM);
-  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [form, setForm] = useState<Form>(EMPTY);
+  const [confirmDel, setConfirmDel] = useState<DbEvent | null>(null);
 
-  const openAdd = () => {
-    setForm(EMPTY_FORM);
-    setDialog("add");
+  const log = async (action: string, name?: string) => {
+    if (weddingId && user) await logActivity({ supabase: createClient(), weddingId, userId: user.id, action, entityType: "event", entityName: name });
   };
 
-  const openEdit = (event: DbEvent) => {
-    setForm({ name: event.name, date: event.date ?? "", type: event.type ?? EVENT_TYPES[0] });
-    setDialog(event);
+  const openAdd = () => { setForm(EMPTY); setDialog("add"); };
+  const openEdit = (e: DbEvent) => {
+    setDetail(null);
+    setForm({
+      name: e.name, date: e.date ?? "", type: e.type ?? "Nikah", time: e.time ?? "", venue: e.venue ?? "",
+      guests: e.guests != null ? String(e.guests) : "", budget: e.budget != null ? String(e.budget) : "",
+    });
+    setDialog(e);
   };
 
-  const closeDialog = () => {
-    setDialog(null);
-    setForm(EMPTY_FORM);
-  };
-
-  const handleSave = async () => {
-    if (!form.name.trim() || !form.date) {
-      toast({ title: t("majlis.fillNameDate"), variant: "error" });
-      return;
-    }
+  const save = async () => {
+    if (!form.name.trim() || !form.date) { toast({ title: t("majlis.fillNameDate"), variant: "error" }); return; }
+    const payload = {
+      name: form.name.trim(), date: form.date, type: form.type,
+      time: form.time.trim() || null, venue: form.venue.trim() || null,
+      guests: form.guests ? Number(form.guests) : null, budget: form.budget ? Number(form.budget) : null,
+    };
     try {
       if (dialog === "add") {
-        const newEv = await addEvent.mutateAsync({ name: form.name.trim(), date: form.date, type: form.type });
+        const ev = await addEvent.mutateAsync(payload);
         toast({ title: t("majlis.addedToast"), variant: "success" });
-        if (weddingId && user) {
-          const supabase = createClient();
-          await logActivity({ supabase, weddingId, userId: user.id, action: "event.add", entityType: "event", entityName: newEv.name });
-        }
-      } else if (dialog && typeof dialog === "object") {
-        await updateEvent.mutateAsync({ id: dialog.id, name: form.name.trim(), date: form.date, type: form.type });
+        await log("event.add", ev.name);
+      } else if (dialog) {
+        await updateEvent.mutateAsync({ id: dialog.id, ...payload });
         toast({ title: t("majlis.updatedToast"), variant: "success" });
-        if (weddingId && user) {
-          const supabase = createClient();
-          await logActivity({ supabase, weddingId, userId: user.id, action: "event.update", entityType: "event", entityName: form.name.trim() });
-        }
+        await log("event.update", payload.name);
       }
-      closeDialog();
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : t("common.tryAgain");
-      toast({ title: t("common.error"), description: msg, variant: "error" });
+      setDialog(null);
+    } catch (err) {
+      toast({ title: t("common.error"), description: err instanceof Error ? err.message : t("common.tryAgain"), variant: "error" });
     }
   };
 
-  const handleDelete = async (id: string) => {
-    const eventToDelete = events.find(e => e.id === id);
+  const remove = async (e: DbEvent) => {
     try {
-      await deleteEvent.mutateAsync(id);
-      toast({ title: t("majlis.deletedToast"), variant: "default" });
-      setDeleteConfirm(null);
-      if (weddingId && user) {
-        const supabase = createClient();
-        await logActivity({ supabase, weddingId, userId: user.id, action: "event.delete", entityType: "event", entityName: eventToDelete?.name });
-      }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : t("common.tryAgain");
-      toast({ title: t("common.error"), description: msg, variant: "error" });
+      await deleteEvent.mutateAsync(e.id);
+      toast({ title: t("majlis.deletedToast") });
+      setConfirmDel(null);
+      await log("event.delete", e.name);
+    } catch (err) {
+      toast({ title: t("common.error"), description: err instanceof Error ? err.message : t("common.tryAgain"), variant: "error" });
     }
   };
 
-  const isMutating = addEvent.isPending || updateEvent.isPending;
-  const isEditMode = dialog !== null && dialog !== "add";
-  const dialogTitle = isEditMode ? t("majlis.dialogEditTitle") : t("majlis.dialogAddTitle");
-
-  const sorted = [...events].sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
-  const nextEvent = sorted.find((e) => e.date && calcDaysLeft(e.date) >= 0) ?? null;
+  const share = async (e: DbEvent) => {
+    const text = [e.name, e.date ? fmtLong(e.date, en) : "", e.time ?? "", e.venue ?? ""].filter(Boolean).join("\n");
+    try {
+      if (navigator.share) await navigator.share({ title: e.name, text });
+      else { await navigator.clipboard.writeText(text); toast({ title: L("Disalin", "Copied"), variant: "success" }); }
+    } catch { /* cancelled */ }
+  };
 
   if (weddingLoading || isLoading) return <Skeleton rows={3} />;
 
-  const locale = lang === "en" ? "en-GB" : "ms-MY";
+  const sorted = [...events].sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
+  const busy = addEvent.isPending || updateEvent.isPending;
 
   return (
     <Page>
-      <PageHeader
-        back="/dashboard"
-        title={t("majlis.title")}
-        meta={`${events.length} ${events.length === 1 ? t("majlis.oneEvent") : t("majlis.manyEvents")}`}
-        action={<AddButton label="Majlis" onClick={openAdd} />}
-      />
-
-      {nextEvent && (
-        <div className="jk-hero mb-3">
-          <SongketStrip height={8} color="#D8BF85" accent="#9A7B2A" />
-          <div className="flex items-end gap-3" style={{ padding: "8px 14px 12px" }}>
-            <span className="font-heading font-semibold" style={{ fontSize: 48, lineHeight: 0.92, fontVariantNumeric: "tabular-nums" }}>
-              {calcDaysLeft(nextEvent.date!)}
-            </span>
-            <div className="flex-1 min-w-0" style={{ paddingBottom: 2 }}>
-              <div style={{ fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", color: "rgba(235,221,180,0.85)" }}>{t("majlis.nearest")}</div>
-              <div className="font-heading italic font-semibold truncate" style={{ fontSize: 19, lineHeight: 1.15 }}>{nextEvent.name}</div>
-            </div>
-            <div style={{ fontSize: 11.5, color: "rgba(235,221,180,0.85)", paddingBottom: 4, whiteSpace: "nowrap" }}>{formatDate(nextEvent.date!, lang)}</div>
-          </div>
+      <div data-screen-label="02 Majlis">
+        <ScreenHeader title={L("Majlis", "Events")} subtitle={L("Atur acara perkahwinan anda", "Arrange your wedding events")} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {sorted.map((e) => <MajlisCard key={e.id} event={e} en={en} onTap={() => setDetail(e)} />)}
+          <DashedAdd onClick={openAdd}>{L("Tambah majlis baharu", "Add a new event")}</DashedAdd>
         </div>
-      )}
+      </div>
 
-      <Panel>
-        {events.length === 0 ? (
-          <Empty title={t("majlis.emptyTitle")} body={t("majlis.emptySubtitle")}>
-            <button className="jk-btn jk-btn-primary jk-btn-sm" onClick={openAdd}><Ico.plus size={15} /> {t("majlis.addFirst")}</button>
-          </Empty>
-        ) : (
-          sorted.map((event) => {
-            const days = event.date ? calcDaysLeft(event.date) : null;
-            const tone = TYPE_TONE[event.type ?? ""] ?? JK.ink500;
-            const d = event.date ? new Date(event.date + "T00:00:00") : null;
-            return (
-              <button key={event.id} type="button" className="jk-row" onClick={() => openEdit(event)} style={{ opacity: days !== null && days < 0 ? 0.65 : 1 }}>
-                <span
-                  className="flex flex-col items-center justify-center rounded-lg flex-shrink-0"
-                  style={{ width: 40, height: 40, background: `${tone}12`, color: tone }}
-                >
-                  {d ? (
-                    <>
-                      <span className="jk-num" style={{ fontSize: 15, lineHeight: 1, color: tone }}>{d.getDate()}</span>
-                      <span style={{ fontSize: 9.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, marginTop: 1 }}>
-                        {d.toLocaleDateString(locale, { month: "short" })}
-                      </span>
-                    </>
-                  ) : (
-                    <Ico.calendar size={16} />
-                  )}
-                </span>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="jk-row-title" style={{ fontWeight: 600 }}>{event.name}</span>
-                    {event.type && <span style={{ fontSize: 11, color: tone, fontWeight: 600, flexShrink: 0 }}>· {t(`eventType.${event.type}`)}</span>}
-                  </div>
-                  <div className="jk-row-sub">{event.date ? formatDate(event.date, lang) : t("majlis.dateNotSet")}</div>
-                </div>
-                {days !== null && <DaysTag days={days} t={t as T} />}
-              </button>
-            );
-          })
-        )}
-      </Panel>
+      {/* Event detail (artifact EventModal) */}
+      <Dialog isOpen={!!detail} onClose={() => setDetail(null)} title={detail ? kindLabel(detail.type, en) : ""}>
+        {detail && <EventDetail event={detail} en={en} onEdit={() => openEdit(detail)} onShare={() => share(detail)} />}
+      </Dialog>
 
-      {/* ── Add / Edit ── */}
-      <Dialog isOpen={dialog !== null} onClose={closeDialog} title={dialogTitle}>
-        <div className="jk-form">
-          <Field label={t("majlis.nameLabel")}>
-            <input className="jk-input" placeholder={t("majlis.namePlaceholder")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus />
-          </Field>
-          <Field label={t("majlis.dateLabel")}>
-            <input className="jk-input" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
-          </Field>
-          <div className="jk-field">
-            <span className="jk-label">{t("majlis.typeLabel")}</span>
-            <div className="flex gap-1.5" role="radiogroup" aria-label={t("majlis.typeLabel")}>
-              {EVENT_TYPES.map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  role="radio"
-                  aria-checked={form.type === type}
-                  onClick={() => setForm({ ...form, type })}
-                  className="jk-chip flex-1 justify-center"
-                  style={{ height: 38, borderRadius: 10 }}
-                >
-                  {t(`eventType.${type}`)}
-                </button>
-              ))}
+      {/* New / edit (artifact NewItemModal 'event-new') */}
+      <Dialog isOpen={dialog !== null} onClose={() => setDialog(null)} title={dialog === "add" ? L("Majlis Baharu", "New Event") : L("Sunting Majlis", "Edit Event")}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <SheetField label={L("Nama majlis", "Event name")}>
+            <input style={inputSty} placeholder={L("cth: Khatam", "e.g. Khatam")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </SheetField>
+          <SheetField label={L("Jenis", "Type")}>
+            <select style={inputSty} value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
+              {EVENT_TYPES.map((k) => <option key={k} value={k}>{kindLabel(k, en)}</option>)}
+            </select>
+          </SheetField>
+          <SheetField label={L("Tarikh", "Date")}>
+            <input style={inputSty} type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+          </SheetField>
+          <SheetField label={L("Masa", "Time")}>
+            <input style={inputSty} placeholder={L("10:00 pagi - 4:00 petang", "10:00 am - 4:00 pm")} value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} />
+          </SheetField>
+          <SheetField label={L("Lokasi", "Venue")}>
+            <input style={inputSty} value={form.venue} onChange={(e) => setForm({ ...form, venue: e.target.value })} />
+          </SheetField>
+          <div style={{ display: "flex", gap: 10 }}>
+            <div style={{ flex: 1 }}>
+              <SheetField label={L("Tetamu dijemput", "Guests invited")}>
+                <input style={inputSty} type="number" inputMode="numeric" value={form.guests} onChange={(e) => setForm({ ...form, guests: e.target.value })} />
+              </SheetField>
+            </div>
+            <div style={{ flex: 1 }}>
+              <SheetField label={L("Bajet (RM)", "Budget (RM)")}>
+                <input style={inputSty} type="number" inputMode="decimal" value={form.budget} onChange={(e) => setForm({ ...form, budget: e.target.value })} />
+              </SheetField>
             </div>
           </div>
-          <div className="flex gap-2">
-            {isEditMode && (
-              <button
-                type="button"
-                className="jk-btn jk-btn-danger"
-                aria-label={t("common.delete")}
-                onClick={() => { const id = (dialog as DbEvent).id; closeDialog(); setDeleteConfirm(id); }}
-              >
-                <Ico.trash size={15} />
-              </button>
+          <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
+            {dialog && dialog !== "add" && (
+              <Btn kind="danger" icon={<Ico.trash size={16} />} onClick={() => { const d = dialog; setDialog(null); setConfirmDel(d); }} />
             )}
-            <button className="jk-btn jk-btn-primary flex-1" onClick={handleSave} disabled={isMutating}>
-              {isMutating ? t("common.saving") : isEditMode ? t("common.saveChanges") : t("majlis.saveAdd")}
-            </button>
+            <Btn kind="primary" full onClick={save} disabled={busy}>{busy ? t("common.saving") : L("Simpan", "Save")}</Btn>
           </div>
         </div>
       </Dialog>
 
-      {/* ── Delete confirmation ── */}
-      <Dialog isOpen={deleteConfirm !== null} onClose={() => setDeleteConfirm(null)} title={t("majlis.dialogDeleteTitle")}>
-        <p style={{ fontSize: 13.5, color: JK.ink500, marginBottom: 14 }}>{t("majlis.dialogDeleteBody")}</p>
-        <div className="flex gap-2">
-          <button className="jk-btn jk-btn-ghost flex-1" onClick={() => setDeleteConfirm(null)}>{t("common.cancel")}</button>
-          <button
-            className="jk-btn flex-1"
-            style={{ background: "#9B2D2D", color: JK.cream }}
-            onClick={() => deleteConfirm && handleDelete(deleteConfirm)}
-            disabled={deleteEvent.isPending}
-          >
+      <Dialog isOpen={!!confirmDel} onClose={() => setConfirmDel(null)} title={t("majlis.dialogDeleteTitle")}>
+        <p style={{ fontSize: 13.5, color: "#7A6168", marginBottom: 14 }}>{t("majlis.dialogDeleteBody")}</p>
+        <div style={{ display: "flex", gap: 8 }}>
+          <Btn kind="ghost" style={{ flex: 1 }} onClick={() => setConfirmDel(null)}>{t("common.cancel")}</Btn>
+          <Btn kind="primary" style={{ flex: 1 }} onClick={() => confirmDel && remove(confirmDel)} disabled={deleteEvent.isPending}>
             {deleteEvent.isPending ? t("common.deleting") : t("majlis.yesDelete")}
-          </button>
+          </Btn>
         </div>
       </Dialog>
     </Page>
+  );
+}
+
+function kindLabel(type: string | null, en: boolean) {
+  const l = KIND_LABEL[type ?? ""];
+  return l ? l[en ? 1 : 0] : type ?? "";
+}
+function fmtLong(iso: string, en: boolean) {
+  const d = new Date(iso + "T00:00:00");
+  return `${HARI[d.getDay()][en ? 1 : 0]} · ${d.getDate()} ${BULAN[d.getMonth()][en ? 1 : 0]} ${d.getFullYear()}`;
+}
+
+function MajlisCard({ event, onTap, en }: { event: DbEvent; onTap: () => void; en: boolean }) {
+  const t = useCountdown(event.date);
+  const d = event.date ? new Date(event.date + "T00:00:00") : null;
+  const past = !!d && t.total === 0 && d < new Date();
+  const colors = KIND_STYLE[event.type ?? ""] ?? { strip: "#4A3539", tag: "cream" as PillTone };
+  const meta = { fontSize: 12, color: "#7A6168", display: "flex", alignItems: "center", gap: 6 } as const;
+  return (
+    <div
+      onClick={onTap}
+      className="tap"
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => e.key === "Enter" && onTap()}
+      style={{ cursor: "pointer", background: "#fff", borderRadius: 18, overflow: "hidden", border: "1px solid rgba(156,77,99,0.08)", boxShadow: "0 8px 24px rgba(156,77,99,0.06)" }}
+    >
+      <div style={{ display: "flex" }}>
+        <div style={{ width: 76, padding: "14px 8px", background: "linear-gradient(180deg, #9C4D63, #6E3349)", color: "#FDF5F2", textAlign: "center", position: "relative", flexShrink: 0 }}>
+          {d ? (
+            <>
+              <div style={{ fontSize: 10, letterSpacing: 1.5, opacity: 0.7 }}>{HARI[d.getDay()][en ? 1 : 0].toUpperCase()}</div>
+              <div className="font-heading" style={{ fontSize: 32, fontWeight: 600, lineHeight: 1, marginTop: 2 }}>{d.getDate()}</div>
+              <div style={{ fontSize: 10, letterSpacing: 1.2, marginTop: 2, opacity: 0.85 }}>{BULAN[d.getMonth()][en ? 1 : 0].toUpperCase()} {d.getFullYear()}</div>
+            </>
+          ) : (
+            <div style={{ paddingTop: 12, display: "flex", justifyContent: "center" }}><Ico.calendar size={22} /></div>
+          )}
+          <div style={{ position: "absolute", right: 0, top: 14, bottom: 14, width: 2, background: "#9DB59A" }} />
+        </div>
+        <div style={{ flex: 1, minWidth: 0, padding: "12px 14px" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4, gap: 8 }}>
+            <Pill tone={colors.tag}>{kindLabel(event.type, en)}</Pill>
+            {past ? <Pill tone="emerald">{en ? "Done" : "Selesai"}</Pill> : d && <span style={{ fontSize: 11, color: "#6F8A6C", fontWeight: 600 }}>{t.d} {en ? "days to go" : "hari lagi"}</span>}
+          </div>
+          <div className="font-heading" style={{ fontSize: 22, fontWeight: 600, color: "#9C4D63", fontStyle: "italic", lineHeight: 1.1 }}>{event.name}</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 3, marginTop: 8 }}>
+            <div style={meta}><Ico.clock size={12} /> {event.time || "—"}</div>
+            <div style={meta}><Ico.pin size={12} /> {event.venue || "—"}</div>
+          </div>
+        </div>
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 14px", background: "#FDF5F2", borderTop: "0.5px solid rgba(157,181,154,0.3)" }}>
+        <div style={{ fontSize: 11, color: "#7A6168" }}><span style={{ fontWeight: 600 }}>{event.guests ?? 0}</span> {en ? "guests invited" : "tetamu dijemput"}</div>
+        <div style={{ fontSize: 11, color: "#7A6168" }}>{en ? "Budget" : "Bajet"}: <span style={{ fontWeight: 600 }}>{fmtMyr(Number(event.budget ?? 0))}</span></div>
+      </div>
+    </div>
+  );
+}
+
+function EventDetail({ event, en, onEdit, onShare }: { event: DbEvent; en: boolean; onEdit: () => void; onShare: () => void }) {
+  const t = useCountdown(event.date);
+  const rows: [React.ReactNode, string, string][] = [
+    [<Ico.clock key="c" size={16} color="#6F8A6C" />, en ? "Time" : "Masa", event.time || "—"],
+    [<Ico.pin key="p" size={16} color="#6F8A6C" />, en ? "Venue" : "Lokasi", event.venue || "—"],
+    [<Ico.users key="u" size={16} color="#6F8A6C" />, en ? "Guests" : "Tetamu", `${event.guests ?? 0} ${en ? "invited" : "dijemput"}`],
+    [<Ico.wallet key="w" size={16} color="#6F8A6C" />, en ? "Budget" : "Bajet", fmtMyr(Number(event.budget ?? 0))],
+  ];
+  return (
+    <>
+      <div style={{ padding: "18px 16px", borderRadius: 18, background: "linear-gradient(165deg, #9C4D63, #6E3349)", color: "#FDF5F2", textAlign: "center", position: "relative", overflow: "hidden" }}>
+        <div style={{ position: "absolute", top: 0, left: 0, right: 0 }}><SongketStrip height={12} color="#C3D3BE" /></div>
+        <div style={{ paddingTop: 8 }}>
+          <div className="font-heading" style={{ fontSize: 26, fontWeight: 600, fontStyle: "italic", lineHeight: 1.1 }}>{event.name}</div>
+          {event.date && <div style={{ fontSize: 11, letterSpacing: 1.5, color: "rgba(250,228,233,0.8)", marginTop: 6, textTransform: "uppercase" }}>{fmtLong(event.date, en)}</div>}
+          <div style={{ display: "flex", justifyContent: "center", gap: 14, marginTop: 14 }}>
+            {([[en ? "Days" : "Hari", t.d], [en ? "Hrs" : "Jam", t.h], ["Min", t.m]] as const).map(([l, v]) => (
+              <div key={l}>
+                <div className="font-heading" style={{ fontSize: 22, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{String(v).padStart(2, "0")}</div>
+                <div style={{ fontSize: 9, letterSpacing: 1.2, opacity: 0.7 }}>{l.toUpperCase()}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div style={{ marginTop: 16, background: "#fff", borderRadius: 14, padding: "4px 14px", border: "1px solid rgba(156,77,99,0.08)" }}>
+        {rows.map(([icon, label, val], i) => (
+          <div key={label} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 0", borderBottom: i < rows.length - 1 ? "0.5px solid rgba(156,77,99,0.08)" : "none" }}>
+            {icon}
+            <div style={{ flex: 1, fontSize: 12, color: "#7A6168" }}>{label}</div>
+            <div style={{ fontSize: 14, fontWeight: 500, color: "#2E1F24", textAlign: "right" }}>{val}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ marginTop: 14, display: "flex", gap: 8 }}>
+        <Btn kind="ghost" icon={<Ico.edit size={16} />} style={{ flex: 1 }} onClick={onEdit}>{en ? "Edit" : "Sunting"}</Btn>
+        <Btn kind="primary" icon={<ShareIco />} style={{ flex: 1 }} onClick={onShare}>{en ? "Share" : "Kongsi"}</Btn>
+      </div>
+    </>
+  );
+}
+
+function ShareIco() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FDF5F2" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+    </svg>
   );
 }

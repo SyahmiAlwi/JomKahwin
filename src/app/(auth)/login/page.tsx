@@ -5,6 +5,7 @@ import { AuthForm } from "@/components/features/auth-form";
 import { useT } from "@/lib/i18n/language-context";
 import { SongketStrip } from "@/components/ui/songket-strip";
 import { Ico } from "@/components/ui/jk";
+import { LogoMark, Wordmark } from "@/components/ui/logo-mark";
 
 export default function LoginPage() {
     const t = useT();
@@ -17,29 +18,27 @@ export default function LoginPage() {
     ];
 
     return (
-        <main className="min-h-screen flex" style={{ background: "#FBF5E7" }}>
+        <main className="min-h-screen flex" style={{ background: "#FDF5F2" }}>
             {/* Brand panel (desktop) */}
             <aside
                 className="hidden lg:flex lg:w-[42%] relative flex-col justify-between overflow-hidden"
-                style={{ background: "linear-gradient(160deg, #13573F 0%, #0F4C3A 50%, #0A3328 100%)", color: "#FBF5E7" }}
+                style={{ background: "linear-gradient(160deg, #9C4D63 0%, #9C4D63 50%, #6E3349 100%)", color: "#FDF5F2" }}
             >
-                <SongketStrip height={12} color="#D8BF85" accent="#9A7B2A" />
+                <SongketStrip height={12} color="#C3D3BE" accent="#6F8A6C" />
                 <div className="px-12 max-w-md">
-                    <div className="flex items-center gap-2 mb-6" style={{ color: "#D8BF85" }}>
-                        <Ico.heart size={22} />
-                    </div>
-                    <h1 className="font-heading italic font-semibold" style={{ fontSize: 52, lineHeight: 1 }}>JomKahwin!</h1>
-                    <p className="mt-3" style={{ fontSize: 16, lineHeight: 1.5, color: "rgba(235,221,180,0.85)" }}>{t("brand.tagline")}</p>
+                    <div className="mb-6"><LogoMark size={96} color="#FDF5F2" dot="#C3D3BE" /></div>
+                    <h1><Wordmark size={46} /></h1>
+                    <p className="mt-3" style={{ fontSize: 16, lineHeight: 1.5, color: "rgba(250,228,233,0.85)" }}>{t("brand.tagline")}</p>
                     <ul className="mt-8 space-y-2.5">
                         {features.map((f) => (
-                            <li key={f.text} className="flex items-center gap-3" style={{ fontSize: 14, color: "rgba(251,245,231,0.85)" }}>
-                                <span className="flex items-center justify-center rounded-lg" style={{ width: 30, height: 30, background: "rgba(201,169,97,0.18)", color: "#D8BF85" }}>{f.icon}</span>
+                            <li key={f.text} className="flex items-center gap-3" style={{ fontSize: 14, color: "rgba(253,245,242,0.85)" }}>
+                                <span className="flex items-center justify-center rounded-lg" style={{ width: 30, height: 30, background: "rgba(157,181,154,0.18)", color: "#C3D3BE" }}>{f.icon}</span>
                                 {f.text}
                             </li>
                         ))}
                     </ul>
                 </div>
-                <p className="px-12 pb-8" style={{ fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: "rgba(235,221,180,0.5)" }}>
+                <p className="px-12 pb-8" style={{ fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: "rgba(250,228,233,0.5)" }}>
                     {t("auth.footerTagline")}
                 </p>
             </aside>
@@ -47,11 +46,11 @@ export default function LoginPage() {
             {/* Form */}
             <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 overflow-y-auto">
                 <div className="lg:hidden text-center mb-5">
-                    <div className="inline-flex items-center gap-1.5" style={{ color: "#0F4C3A" }}>
-                        <Ico.heart size={20} />
-                        <span className="font-heading italic font-semibold" style={{ fontSize: 28 }}>{t("brand.title")}</span>
+                    <div className="inline-flex items-center gap-2.5">
+                        <LogoMark size={44} />
+                        <Wordmark size={26} color="#9C4D63" accent="#88A385" />
                     </div>
-                    <p style={{ fontSize: 13, color: "#6B6045", marginTop: 2 }}>{t("brand.taglineShort")}</p>
+                    <p style={{ fontSize: 13, color: "#7A6168", marginTop: 2 }}>{t("brand.taglineShort")}</p>
                 </div>
 
                 <motion.div
@@ -63,9 +62,9 @@ export default function LoginPage() {
                     <div className="jk-panel" style={{ padding: 20 }}>
                         <AuthForm />
                     </div>
-                    <p className="text-center mt-4" style={{ fontSize: 11.5, color: "#6B6045" }}>
+                    <p className="text-center mt-4" style={{ fontSize: 11.5, color: "#7A6168" }}>
                         {t("auth.terms")}{" "}
-                        <span style={{ color: "#0F4C3A", fontWeight: 600 }}>{t("auth.termsOfService")}</span>{" "}
+                        <span style={{ color: "#9C4D63", fontWeight: 600 }}>{t("auth.termsOfService")}</span>{" "}
                         {t("auth.termsSuffix")}
                     </p>
                 </motion.div>

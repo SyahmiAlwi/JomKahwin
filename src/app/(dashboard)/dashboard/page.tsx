@@ -8,11 +8,14 @@ import { useGuests } from "@/lib/supabase/queries/guests";
 import { useBudgetExpenses, useBudgetFunds } from "@/lib/supabase/queries/budget";
 import { useChecklistTasks, type ChecklistTask } from "@/lib/supabase/queries/checklist";
 import { useEvents, calcDaysLeft, formatDate } from "@/lib/supabase/queries/events";
+import { useCoupleNames } from "@/lib/supabase/queries/rsvp";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { SongketStrip } from "@/components/ui/songket-strip";
-import { Page, Section, Panel, Meter, Ico, JK, fmtMyr } from "@/components/ui/jk";
+import { Section, Panel, Meter, Ico, JK, fmtMyr } from "@/components/ui/jk";
+import { BlogStrip } from "@/components/features/blog";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
+type Lang = "ms" | "en";
 
 // ── Helpers ─────────────────────────────────────────────────────
 
@@ -53,77 +56,134 @@ function rankTasks(tasks: ChecklistTask[]) {
         );
 }
 
-// ── Hero: greeting + countdown to the next event ────────────────
+const HARI = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
+const HARI_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const dayName = (iso: string, lang: Lang) => (lang === "en" ? HARI_EN : HARI)[new Date(iso + "T00:00:00").getDay()];
 
-function Hero({ t, lang }: { t: T; lang: "ms" | "en" }) {
+function useCouple(t: T) {
     const { user } = useUser();
+    const couple = useCoupleNames();
+    const first = (user?.user_metadata?.full_name as string | undefined)?.split(" ")[0] ?? user?.email?.split("@")[0] ?? t("home.v2.defaultName");
+    return { couple, first, initials: couple ? `${couple.bride[0]}${couple.groom[0]}`.toUpperCase() : first.charAt(0).toUpperCase() };
+}
+
+// ── Greeting strip ──────────────────────────────────────────────
+
+function Greeting({ t }: { t: T }) {
+    const { user } = useUser();
+    const { couple, first } = useCouple(t);
+    const hour = new Date().getHours();
+    const greet = t(hour < 12 ? "home.v2.greet.morning" : hour < 18 ? "home.v2.greet.afternoon" : "home.v2.greet.evening");
+    const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
+
+    return (
+        <div className="flex items-center justify-between" style={{ padding: "14px 4px 6px" }}>
+            <div className="min-w-0">
+                <div style={{ fontSize: 13, color: "#7A6168", letterSpacing: 0.2 }}>{greet},</div>
+                <div className="font-heading truncate" style={{ fontSize: 22, fontWeight: 600, color: "#9C4D63", fontStyle: "italic", lineHeight: 1.1, marginTop: 2 }}>
+                    {couple ? `${couple.bride} & ${couple.groom}` : first}
+                </div>
+            </div>
+            <Link
+                href="/dashboard/settings"
+                aria-label={t("nav.settings")}
+                className="tap flex items-center justify-center overflow-hidden"
+                style={{ width: 42, height: 42, borderRadius: 12, border: "1px solid rgba(156,77,99,0.15)", background: "#fff", flexShrink: 0 }}
+            >
+                {avatarUrl
+                    // eslint-disable-next-line @next/next/no-img-element
+                    ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+                    : <Ico.gear size={20} color="#9C4D63" />}
+            </Link>
+        </div>
+    );
+}
+
+// ── Countdown hero ──────────────────────────────────────────────
+
+function CountdownHero({ t, lang }: { t: T; lang: Lang }) {
     const { next, isLoading: el } = useNextEvent();
     const { members, inviteCode, isLoading: wl } = useWedding();
+    const { couple, first } = useCouple(t);
+    const now = useNow(1000);
     const isLoading = el || wl;
     const solo = members.length <= 1;
-    const now = useNow(30_000);
-
-    const name = (user?.user_metadata?.full_name as string | undefined)?.split(" ")[0] ?? user?.email?.split("@")[0] ?? t("home.v2.defaultName");
-    const hour = new Date(now).getHours();
-    const greet = t(hour < 12 ? "home.v2.greet.morning" : hour < 18 ? "home.v2.greet.afternoon" : "home.v2.greet.evening");
 
     const target = next?.date ? new Date(next.date + "T00:00:00").getTime() : 0;
     const diff = Math.max(0, target - now);
-    const days = Math.floor(diff / 86_400_000);
-    const hours = Math.floor((diff % 86_400_000) / 3_600_000);
-    const mins = Math.floor((diff % 3_600_000) / 60_000);
+    const cd = { d: Math.floor(diff / 86_400_000), h: Math.floor((diff % 86_400_000) / 3_600_000), m: Math.floor((diff % 3_600_000) / 60_000), s: Math.floor((diff % 60_000) / 1000) };
     const isToday = !!next?.date && calcDaysLeft(next.date) === 0;
+    const units: [string, number][] = lang === "en"
+        ? [["Days", cd.d], ["Hrs", cd.h], ["Min", cd.m], ["Sec", cd.s]]
+        : [["Hari", cd.d], ["Jam", cd.h], ["Min", cd.m], ["Saat", cd.s]];
 
     const prompt = (title: string, body: string, href: string, cta: string) => (
-        <div className="flex items-end gap-3 mt-1.5">
+        <div className="flex items-end gap-3" style={{ marginTop: 10 }}>
             <div className="flex-1 min-w-0">
-                <div className="font-heading italic font-semibold" style={{ fontSize: 22, lineHeight: 1.1 }}>{title}</div>
-                <div style={{ fontSize: 12.5, color: "rgba(235,221,180,0.85)", marginTop: 3, lineHeight: 1.35 }}>{body}</div>
+                <div className="font-heading" style={{ fontSize: 20, fontWeight: 600, fontStyle: "italic", lineHeight: 1.15 }}>{title}</div>
+                <div style={{ fontSize: 12.5, color: "rgba(250,228,233,0.85)", marginTop: 4, lineHeight: 1.4 }}>{body}</div>
             </div>
             <Link href={href} className="jk-btn jk-btn-gold jk-btn-sm" style={{ flexShrink: 0 }}>{cta}</Link>
         </div>
     );
 
     return (
-        <div className="jk-hero">
-            <SongketStrip height={8} color="#D8BF85" accent="#9A7B2A" />
-            <div style={{ padding: "10px 14px 12px" }}>
-                <div style={{ fontSize: 12.5, color: "rgba(235,221,180,0.85)" }}>
-                    {greet}, <span style={{ fontWeight: 600, color: JK.cream }}>{name}</span>
+        <div className="jk-hero" style={{ minHeight: 168, marginTop: 8 }}>
+            <SongketStrip height={14} color="#C3D3BE" accent="#6F8A6C" />
+            <div style={{ padding: "12px 16px 14px" }}>
+                <div className="flex items-center justify-between gap-2.5">
+                    <div className="min-w-0 flex-1">
+                        <div className="font-heading truncate" style={{ fontSize: 22, fontWeight: 600, fontStyle: "italic", letterSpacing: 0.3, lineHeight: 1.1, color: "#FDF5F2" }}>
+                            {couple ? <>{couple.bride} <span style={{ color: "#9DB59A", fontWeight: 400 }}>&amp;</span> {couple.groom}</> : first}
+                        </div>
+                        <div style={{ fontSize: 10, letterSpacing: 1.5, textTransform: "uppercase", color: "rgba(250,228,233,0.85)", marginTop: 4, fontWeight: 500 }}>
+                            {next?.date ? `${formatDate(next.date, lang)} · ${next.name}` : "the.syinfinity"}
+                        </div>
+                    </div>
+                    <Link
+                        href="/dashboard/countdown"
+                        aria-label={t("nav.events")}
+                        className="tap flex items-center justify-center rounded-full"
+                        style={{ width: 32, height: 32, background: "rgba(157,181,154,0.95)", boxShadow: "0 2px 6px rgba(0,0,0,0.3)", flexShrink: 0 }}
+                    >
+                        <Ico.calendar size={15} color="#9C4D63" />
+                    </Link>
                 </div>
 
                 {isLoading ? (
-                    <div style={{ height: 66 }} />
+                    <div style={{ height: 60 }} />
                 ) : !next && solo ? (
                     prompt(t("home.v2.invite.title"), t("home.v2.invite.body", { code: inviteCode ?? "------" }), "/dashboard/settings", t("home.v2.invite.cta"))
                 ) : !next ? (
                     prompt(t("home.v2.noEventTitle"), t("home.v2.noEventBody"), "/dashboard/countdown", t("home.v2.noEventCta"))
                 ) : isToday ? (
-                    <div className="mt-1">
-                        <div className="font-heading italic font-semibold" style={{ fontSize: 34, lineHeight: 1 }}>{t("home.v2.today")}</div>
-                        <div style={{ fontSize: 12.5, color: "rgba(235,221,180,0.85)", marginTop: 4 }}>{next.name} · {t("home.v2.todayBody")}</div>
+                    <div style={{ marginTop: 14 }}>
+                        <div className="font-heading" style={{ fontSize: 30, fontWeight: 600, fontStyle: "italic", lineHeight: 1 }}>{t("home.v2.today")}</div>
+                        <div style={{ fontSize: 12.5, color: "rgba(250,228,233,0.85)", marginTop: 6 }}>{t("home.v2.todayBody")}</div>
                     </div>
                 ) : (
-                    <Link href="/dashboard/countdown" className="flex items-end gap-3 no-underline" style={{ color: "inherit", marginTop: 2 }}>
-                        <span className="font-heading font-semibold" style={{ fontSize: 56, lineHeight: 0.92, fontVariantNumeric: "tabular-nums" }}>{days}</span>
-                        <div className="flex-1 min-w-0" style={{ paddingBottom: 3 }}>
-                            <div style={{ fontSize: 12, color: "rgba(235,221,180,0.85)" }}>{t("home.v2.daysTo", { event: "" }).trim()}</div>
-                            <div className="font-heading italic font-semibold truncate" style={{ fontSize: 19, lineHeight: 1.15 }}>{next.name}</div>
-                        </div>
-                        <div className="text-right" style={{ paddingBottom: 4, fontSize: 11, color: "rgba(235,221,180,0.8)", fontVariantNumeric: "tabular-nums", lineHeight: 1.4 }}>
-                            <div>{formatDate(next.date!, lang)}</div>
-                            <div>{hours}{t("home.time.hours").charAt(0).toLowerCase()} {mins}{t("home.time.minutes").charAt(0).toLowerCase()}</div>
-                        </div>
-                    </Link>
+                    <div className="grid grid-cols-4" style={{ gap: 6, marginTop: 14 }}>
+                        {units.map(([label, val]) => (
+                            <div
+                                key={label}
+                                style={{ background: "rgba(157,181,154,0.08)", border: "0.5px solid rgba(157,181,154,0.4)", borderRadius: 10, padding: "7px 4px 6px", textAlign: "center" }}
+                            >
+                                <div className="font-heading" style={{ fontSize: 22, fontWeight: 600, lineHeight: 1, color: "#FDF5F2", fontVariantNumeric: "tabular-nums" }}>
+                                    {String(val).padStart(2, "0")}
+                                </div>
+                                <div style={{ fontSize: 9, letterSpacing: 1.2, textTransform: "uppercase", color: "rgba(250,228,233,0.7)", marginTop: 3, fontWeight: 500 }}>{label}</div>
+                            </div>
+                        ))}
+                    </div>
                 )}
             </div>
         </div>
     );
 }
 
-// ── Progress: one panel, three columns, each a link ────────────
+// ── Quick-stat tiles ────────────────────────────────────────────
 
-function Progress({ t }: { t: T }) {
+function QuickStats({ t }: { t: T }) {
     const { data: guests = [] } = useGuests();
     const { data: funds = [] } = useBudgetFunds();
     const { data: expenses = [] } = useBudgetExpenses();
@@ -138,55 +198,156 @@ function Progress({ t }: { t: T }) {
     const over = spent > totalFunds && totalFunds > 0;
 
     const tiles = [
-        { label: t("home.v2.tile.budget"), value: fmtMyr(spent), sub: `/ ${fmtMyr(totalFunds)}`, pct: pct(spent, totalFunds), tone: over ? "#B42318" : JK.goldDeep, href: "/dashboard/budget" },
-        { label: t("home.v2.tile.tasks"), value: `${done}`, sub: `/ ${tasks.length}`, pct: pct(done, tasks.length), tone: JK.emerald, href: "/dashboard/checklist" },
-        { label: t("home.v2.tile.guests"), value: `${confirmed}`, sub: `/ ${totalPax}`, pct: pct(confirmed, totalPax), tone: JK.rose, href: "/dashboard/guests" },
+        { label: t("home.v2.tile.budget"), sub: `${fmtMyr(spent)} / ${fmtMyr(totalFunds)}`, pct: pct(spent, totalFunds), tone: over ? "#B42318" : "#6F8A6C", href: "/dashboard/budget", icon: Ico.wallet },
+        { label: t("home.v2.tile.tasks"), sub: `${done} / ${tasks.length}`, pct: pct(done, tasks.length), tone: "#9C4D63", href: "/dashboard/checklist", icon: Ico.check },
+        { label: t("home.v2.tile.guests"), sub: `${confirmed} / ${totalPax} pax`, pct: pct(confirmed, totalPax), tone: "#A8566C", href: "/dashboard/guests", icon: Ico.users },
     ];
 
     return (
-        <Panel className="mt-3">
-            <div className="jk-stats">
-                {tiles.map((tile) => (
-                    <Link key={tile.href} href={tile.href} className="no-underline block hover:bg-[rgba(15,76,58,0.035)] transition-colors">
-                        <div className="flex items-baseline justify-between gap-1">
-                            <span className="jk-stat-label">{tile.label}</span>
-                            <span style={{ fontSize: 10.5, fontWeight: 700, color: tile.tone, fontVariantNumeric: "tabular-nums" }}>{tile.pct}%</span>
+        <div className="grid grid-cols-3" style={{ gap: 10, paddingTop: 16 }}>
+            {tiles.map((tile) => {
+                const I = tile.icon;
+                return (
+                    <Link key={tile.href} href={tile.href} className="jk-tile tap">
+                        <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
+                            <I size={18} color={tile.tone} />
+                            <span className="font-heading" style={{ fontWeight: 600, fontSize: 18, color: tile.tone, fontVariantNumeric: "tabular-nums" }}>{tile.pct}%</span>
                         </div>
-                        <div className="jk-stat-value" style={{ fontSize: 15 }}>
-                            {tile.value} <span style={{ fontSize: 11, fontWeight: 500, color: JK.ink500 }}>{tile.sub}</span>
-                        </div>
-                        <Meter pct={tile.pct} color={tile.tone} className="mt-1.5" />
+                        <div style={{ fontSize: 13, fontWeight: 600, color: "#9C4D63", letterSpacing: 0.1 }}>{tile.label}</div>
+                        <div className="truncate" style={{ fontSize: 10.5, color: "#7A6168", marginTop: 1, lineHeight: 1.3, fontVariantNumeric: "tabular-nums" }}>{tile.sub}</div>
+                        <Meter pct={tile.pct} color={tile.tone} className="mt-2" />
                     </Link>
-                ))}
-            </div>
-        </Panel>
+                );
+            })}
+        </div>
     );
 }
 
-// ── Shortcuts to screens without a bottom-nav tab ──────────────
+// ── Upcoming event cards ────────────────────────────────────────
 
-function Shortcuts({ t }: { t: T }) {
-    const items = [
-        { href: "/dashboard/ekad", label: t("nav.ekad"), icon: <Ico.heart size={18} /> },
-        { href: "/dashboard/countdown", label: t("nav.events"), icon: <Ico.clock size={18} /> },
-        { href: "/dashboard/suppliers", label: t("nav.vendors"), icon: <Ico.store size={18} /> },
-        { href: "/dashboard/notes", label: t("nav.notes"), icon: <Ico.note size={18} /> },
-        { href: "/dashboard/activity", label: t("nav.activity"), icon: <Ico.pulse size={18} /> },
-    ];
+const EVENT_BG: Record<string, string> = {
+    Tunang: "linear-gradient(165deg, #A8566C 0%, #8A4258 100%)",
+    Nikah: "linear-gradient(165deg, #9C4D63 0%, #6E3349 100%)",
+    Resepsi: "linear-gradient(165deg, #88A385 0%, #5F7A5C 100%)",
+    Bertandang: "linear-gradient(165deg, #B4687D 0%, #86405A 100%)",
+};
+
+function EventCard({ e, t, lang, wide }: { e: EventLike; t: T; lang: Lang; wide?: boolean }) {
+    const left = e.date ? calcDaysLeft(e.date) : null;
     return (
-        <nav aria-label="Pintasan" className="grid grid-cols-5 gap-2 mt-3">
-            {items.map((i) => (
-                <Link
-                    key={i.href}
-                    href={i.href}
-                    className="jk-panel flex flex-col items-center justify-center gap-1 no-underline transition-colors hover:bg-[#F5EBD9]"
-                    style={{ height: 58, color: JK.emerald }}
+        <Link
+            href="/dashboard/countdown"
+            className="tap no-underline"
+            style={{
+                flex: wide ? undefined : "0 0 230px", scrollSnapAlign: "start", borderRadius: 18, overflow: "hidden", position: "relative",
+                background: EVENT_BG[e.type ?? ""] ?? "linear-gradient(165deg, #4A3539 0%, #2E1F24 100%)",
+                color: "#FDF5F2", minHeight: 150, boxShadow: "0 8px 22px rgba(0,0,0,0.18)", display: "block",
+            }}
+        >
+            <SongketStrip height={14} color="#C3D3BE" accent="#6F8A6C" />
+            <div style={{ padding: "12px 14px 14px" }}>
+                <div style={{ fontSize: 10.5, letterSpacing: 1.5, textTransform: "uppercase", color: "rgba(250,228,233,0.7)" }}>
+                    {e.date ? `${dayName(e.date, lang)} · ${formatDate(e.date, lang)}` : t("home.dateNotSet")}
+                </div>
+                <div className="font-heading truncate" style={{ fontSize: 24, fontWeight: 600, fontStyle: "italic", marginTop: 4, lineHeight: 1.1 }}>{e.name}</div>
+                {e.type && <div style={{ fontSize: 12, color: "rgba(250,228,233,0.85)", marginTop: 6 }}>{e.type}</div>}
+                <div style={{ marginTop: 12, paddingTop: 10, borderTop: "0.5px solid rgba(195,211,190,0.3)", display: "flex", alignItems: "baseline", gap: 6 }}>
+                    {left === null ? (
+                        <span style={{ fontSize: 12, color: "rgba(250,228,233,0.65)" }}>–</span>
+                    ) : left < 0 ? (
+                        <span style={{ fontSize: 12, color: "#9DB59A", fontWeight: 500, letterSpacing: 0.5, textTransform: "uppercase" }}>{t("home.v2.done")} ✓</span>
+                    ) : (
+                        <>
+                            <span className="font-heading" style={{ fontSize: 22, fontWeight: 600, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{left}</span>
+                            <span style={{ fontSize: 11, color: "rgba(250,228,233,0.65)", letterSpacing: 0.5 }}>{lang === "en" ? "days to go" : "hari lagi"}</span>
+                        </>
+                    )}
+                </div>
+            </div>
+        </Link>
+    );
+}
+
+function UpcomingEvents({ t, lang }: { t: T; lang: Lang }) {
+    const { events } = useNextEvent();
+    const sorted = useMemo(() => [...events].sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999")), [events]);
+    if (sorted.length === 0) return null;
+
+    return (
+        <Section title={t("home.v2.upcoming")} href="/dashboard/countdown" action={t("home.v2.seeAll")}>
+            <div className="ks-scroll flex lg:hidden" style={{ gap: 12, overflowX: "auto", margin: "0 -16px", padding: "0 16px 4px", scrollSnapType: "x mandatory" }}>
+                {sorted.map((e) => <EventCard key={e.id} e={e} t={t} lang={lang} />)}
+            </div>
+            <div className="hidden lg:grid grid-cols-2" style={{ gap: 12 }}>
+                {sorted.map((e) => <EventCard key={e.id} e={e} t={t} lang={lang} wide />)}
+            </div>
+        </Section>
+    );
+}
+
+// ── Strip cards (E-Kad, partner) ────────────────────────────────
+
+function StripCard({ href, badge, kicker, kickerColor, body, cta }: {
+    href: string; badge: React.ReactNode; kicker: string; kickerColor: string; body: string; cta: string;
+}) {
+    return (
+        <div style={{ paddingTop: 20 }}>
+            <Link
+                href={href}
+                className="tap no-underline flex items-center"
+                style={{
+                    position: "relative", borderRadius: 18, overflow: "hidden", gap: 14, padding: "14px 16px",
+                    background: "linear-gradient(135deg, #FDF5F2 0%, #F8E9E4 100%)", border: "1px solid rgba(157,181,154,0.4)",
+                }}
+            >
+                <span style={{ position: "absolute", right: -10, top: -10, opacity: 0.12 }}><Ico.heart size={70} color="#6F8A6C" sw={1} /></span>
+                <span
+                    className="flex items-center justify-center font-heading"
+                    style={{ width: 42, height: 42, borderRadius: 12, background: "linear-gradient(135deg, #B4687D, #9C4D63)", color: "#FDF5F2", fontWeight: 600, fontSize: 17, flexShrink: 0 }}
                 >
-                    {i.icon}
-                    <span className="truncate max-w-full px-1" style={{ fontSize: 11, fontWeight: 600, color: "#3E3625" }}>{i.label}</span>
-                </Link>
-            ))}
-        </nav>
+                    {badge}
+                </span>
+                <span className="flex-1 min-w-0">
+                    <span className="block" style={{ fontSize: 12, fontWeight: 600, color: kickerColor, letterSpacing: 0.5, textTransform: "uppercase" }}>{kicker}</span>
+                    <span className="block" style={{ fontSize: 13, color: "#7A6168", marginTop: 2, lineHeight: 1.35 }}>{body}</span>
+                </span>
+                <span style={{ position: "relative", flexShrink: 0, padding: "8px 14px", borderRadius: 10, border: "1px solid rgba(156,77,99,0.2)", background: "#fff", color: "#9C4D63", fontSize: 12, fontWeight: 600 }}>
+                    {cta}
+                </span>
+            </Link>
+        </div>
+    );
+}
+
+function InviteStrip({ t, lang }: { t: T; lang: Lang }) {
+    return (
+        <StripCard
+            href="/dashboard/ekad"
+            badge={<Ico.heart size={20} />}
+            kicker={t("nav.ekad")}
+            kickerColor="#9C4D63"
+            body={lang === "en" ? "Design your invitation & share the RSVP link" : "Reka kad jemputan & kongsi pautan RSVP"}
+            cta={lang === "en" ? "Open" : "Buka"}
+        />
+    );
+}
+
+function PartnerStrip({ t, lang }: { t: T; lang: Lang }) {
+    const { members, inviteCode, isLoading } = useWedding();
+    const { couple, initials } = useCouple(t);
+    if (isLoading) return null;
+    const together = members.length > 1;
+    return (
+        <StripCard
+            href="/dashboard/settings"
+            badge={initials}
+            kicker={together ? t("home.v2.partner.together") : t("home.v2.partner.inviteTitle")}
+            kickerColor={together ? "#9C4D63" : "#6F8A6C"}
+            body={together
+                ? `${couple ? `${couple.bride} & ${couple.groom} · ` : ""}${t("home.v2.partner.togetherBody")}`
+                : t("home.v2.partner.inviteBody", { code: inviteCode ?? "------" })}
+            cta={together ? (lang === "en" ? "View" : "Lihat") : t("home.v2.partner.invite")}
+        />
     );
 }
 
@@ -215,10 +376,6 @@ function useNextSteps(t: T): Step[] {
     const pending = guests.filter((g) => g.rsvp_status === "pending").length;
     if (pending > 0) steps.push({ key: "rsvp", title: t("home.v2.step.rsvp.title", { count: pending }), body: t("home.v2.step.rsvp.body"), href: "/dashboard/guests", icon: "users", tone: JK.rose });
 
-    const nextTask = rankTasks(tasks)[0];
-    if (nextTask) steps.push({ key: "task", title: t("home.v2.step.task.title", { title: nextTask.title }), body: t("home.v2.step.task.body"), href: "/dashboard/checklist", icon: "check", tone: JK.emerald });
-
-    if (steps.length === 0) steps.push({ key: "done", title: t("home.v2.step.done.title"), body: t("home.v2.step.done.body"), href: "/dashboard/checklist", icon: "heart", tone: JK.goldDeep });
     return steps.slice(0, 2);
 }
 
@@ -227,14 +384,14 @@ function NextSteps({ t }: { t: T }) {
     if (steps.length === 0) return null;
     return (
         <Section title={t("home.v2.nextStep")}>
-            <Panel>
+            <Panel ornate>
                 {steps.map((s) => {
                     const I = Ico[s.icon];
                     return (
                         <Link key={s.key} href={s.href} className="jk-row">
                             <span className="jk-glyph" style={{ background: `${s.tone}14`, color: s.tone }}><I size={17} /></span>
                             <div className="flex-1 min-w-0">
-                                <div className="jk-row-title" style={{ fontWeight: 600 }}>{s.title}</div>
+                                <div className="jk-row-title">{s.title}</div>
                                 <div className="jk-row-sub">{s.body}</div>
                             </div>
                             <Ico.chevron color={JK.ink300} />
@@ -246,135 +403,45 @@ function NextSteps({ t }: { t: T }) {
     );
 }
 
-// ── Next tasks ─────────────────────────────────────────────────
+// ── Up next tasks ───────────────────────────────────────────────
 
-const STATUS_DOT: Record<string, string> = { not_yet: "#E8B931", in_progress: "#1F8FB5", settle: "#3FA86A", kiv: "#E27A3F" };
-
-function NextTasks({ t }: { t: T }) {
+function UpNextTasks({ t }: { t: T }) {
     const { data: tasks = [] } = useChecklistTasks();
     const upcoming = rankTasks(tasks).slice(0, 3);
 
     return (
-        <Section title={t("home.v2.tasks")} href="/dashboard/checklist" action={t("home.v2.openAll")}>
-            <Panel>
+        <Section title={t("nav.checklist")} href="/dashboard/checklist" action={t("home.v2.openAll")}>
+            <Panel ornate style={{ padding: "8px 4px" }}>
                 {upcoming.length === 0 ? (
-                    <div className="px-3 py-3 text-center" style={{ fontSize: 12.5, color: JK.ink500 }}>
+                    <div style={{ padding: 14, textAlign: "center", color: "#7A6168", fontSize: 13 }}>
                         {tasks.length ? t("home.v2.tasksDone") : t("home.v2.tasksEmpty")}
                     </div>
                 ) : (
-                    upcoming.map((task) => (
-                        <Link key={task.id} href="/dashboard/checklist" className="jk-row" style={{ minHeight: 44 }}>
-                            <span className="jk-dot" style={{ background: STATUS_DOT[task.status] ?? "#E8B931" }} />
+                    upcoming.map((task, i) => (
+                        <Link
+                            key={task.id}
+                            href="/dashboard/checklist"
+                            className="tap no-underline flex items-center"
+                            style={{ gap: 12, padding: "10px 12px", borderBottom: i < upcoming.length - 1 ? "0.5px solid rgba(156,77,99,0.08)" : "none" }}
+                        >
+                            <span style={{ width: 22, height: 22, borderRadius: 7, border: "1.5px solid #9DB59A", background: "#FDF5F2", flexShrink: 0 }} />
                             <div className="flex-1 min-w-0">
-                                <div className="jk-row-title">{task.title}</div>
-                                <div className="jk-row-sub">{t(`home.v2.status.${task.status}`)} · {task.phase}</div>
+                                <div className="truncate" style={{ fontSize: 14, fontWeight: 500, color: "#2E1F24" }}>{task.title}</div>
+                                <div className="truncate" style={{ fontSize: 11, color: "#7A6168", marginTop: 1 }}>{task.phase}</div>
                             </div>
-                            {task.is_important && (
-                                <span className="jk-tag" style={{ color: JK.rose, background: JK.roseSoft }}>{t("home.v2.important")}</span>
-                            )}
+                            <span
+                                className="jk-tag"
+                                style={task.is_important
+                                    ? { background: "rgba(168,86,108,0.1)", color: "#A8566C", borderColor: "rgba(168,86,108,0.25)" }
+                                    : { background: "rgba(157,181,154,0.18)", color: "#6F8A6C", borderColor: "rgba(157,181,154,0.5)" }}
+                            >
+                                {task.is_important ? t("home.v2.important") : t(`home.v2.status.${task.status}`)}
+                            </span>
                         </Link>
                     ))
                 )}
             </Panel>
         </Section>
-    );
-}
-
-// ── Upcoming events strip ──────────────────────────────────────
-
-const EVENT_TONE: Record<string, string> = { Nikah: "#0F4C3A", Tunang: "#7A1F1F", Resepsi: "#9A7B2A" };
-
-function UpcomingEvents({ t, lang }: { t: T; lang: "ms" | "en" }) {
-    const { events } = useNextEvent();
-    const sorted = useMemo(
-        () => [...events].sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999")),
-        [events],
-    );
-    if (sorted.length === 0) return null;
-
-    return (
-        <Section title={t("home.v2.upcoming")} href="/dashboard/countdown" action={t("home.v2.seeAll")}>
-            <div className="jk-chips" style={{ gap: 8, scrollSnapType: "x mandatory" }}>
-                {sorted.map((e) => {
-                    const left = e.date ? calcDaysLeft(e.date) : null;
-                    const tone = EVENT_TONE[e.type ?? ""] ?? "#3E3625";
-                    return (
-                        <Link
-                            key={e.id}
-                            href="/dashboard/countdown"
-                            className="jk-panel flex items-center gap-2.5 no-underline"
-                            style={{ flex: "0 0 auto", minWidth: 168, padding: "8px 12px 8px 8px", scrollSnapAlign: "start" }}
-                        >
-                            <span
-                                className="flex flex-col items-center justify-center rounded-lg"
-                                style={{ width: 42, height: 42, background: tone, color: JK.cream, flexShrink: 0 }}
-                            >
-                                {left === null ? (
-                                    <span style={{ fontSize: 16, fontWeight: 700 }}>–</span>
-                                ) : left < 0 ? (
-                                    <Ico.tick size={16} color={JK.cream} />
-                                ) : (
-                                    <>
-                                        <span style={{ fontSize: 15, fontWeight: 700, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>{left}</span>
-                                        <span style={{ fontSize: 8.5, letterSpacing: 0.4, textTransform: "uppercase", opacity: 0.8, marginTop: 1 }}>{t("home.daysLeft").split(" ")[0]}</span>
-                                    </>
-                                )}
-                            </span>
-                            <span className="min-w-0">
-                                <span className="block truncate font-heading italic font-semibold" style={{ fontSize: 16, color: JK.ink, lineHeight: 1.15 }}>{e.name}</span>
-                                <span className="block truncate" style={{ fontSize: 11, color: JK.ink500 }}>
-                                    {left !== null && left < 0 ? t("home.v2.done") : e.date ? formatDate(e.date, lang) : t("home.dateNotSet")}
-                                </span>
-                            </span>
-                        </Link>
-                    );
-                })}
-            </div>
-        </Section>
-    );
-}
-
-// ── Partner row ────────────────────────────────────────────────
-
-function PartnerRow({ t }: { t: T }) {
-    const { user } = useUser();
-    const { members, inviteCode, isLoading } = useWedding();
-    const { next, isLoading: el } = useNextEvent();
-    if (isLoading || el) return null;
-    const together = members.length > 1;
-    if (!together && !next) return null; // the hero is already the invite
-    const others = members.filter((m) => m.user_id !== user?.id);
-
-    return (
-        <Panel className="mt-3">
-            <Link href="/dashboard/settings" className="jk-row">
-                <span className="flex flex-shrink-0">
-                    {(together ? members.slice(0, 3) : members.slice(0, 1)).map((m, i) => (
-                        <span
-                            key={m.user_id}
-                            className="flex items-center justify-center overflow-hidden rounded-full font-heading font-semibold"
-                            style={{ width: 30, height: 30, marginLeft: i ? -9 : 0, border: `2px solid #FFFDF8`, background: JK.emerald, color: JK.cream, fontSize: 13 }}
-                        >
-                            {m.avatar_url
-                                // eslint-disable-next-line @next/next/no-img-element
-                                ? <img src={m.avatar_url} alt="" className="h-full w-full object-cover" />
-                                : (m.full_name ?? "?")[0]?.toUpperCase()}
-                        </span>
-                    ))}
-                </span>
-                <div className="flex-1 min-w-0">
-                    <div className="jk-row-title" style={{ fontWeight: 600 }}>
-                        {together ? t("home.v2.partner.together") : t("home.v2.partner.inviteTitle")}
-                    </div>
-                    <div className="jk-row-sub">
-                        {together
-                            ? `${others.map((m) => m.full_name ?? "?").join(", ")} · ${t("home.v2.partner.togetherBody")}`
-                            : t("home.v2.partner.inviteBody", { code: inviteCode ?? "------" })}
-                    </div>
-                </div>
-                {together ? <Ico.chevron color={JK.ink300} /> : <span className="jk-btn jk-btn-ghost jk-btn-sm">{t("home.v2.partner.invite")}</span>}
-            </Link>
-        </Panel>
     );
 }
 
@@ -384,14 +451,41 @@ export default function DashboardPage() {
     const { t, lang } = useLanguage();
     const tt = t as T;
     return (
-        <Page>
-            <Hero t={tt} lang={lang} />
-            <Progress t={tt} />
-            <Shortcuts t={tt} />
-            <NextSteps t={tt} />
-            <NextTasks t={tt} />
-            <UpcomingEvents t={tt} lang={lang} />
-            <PartnerRow t={tt} />
-        </Page>
+        <div className="mx-auto px-4 pb-6 lg:px-6 lg:pt-4" style={{ maxWidth: 1120 }}>
+            <div className="lg:grid lg:items-start" style={{ gridTemplateColumns: "minmax(0,1.15fr) minmax(0,.85fr)", columnGap: 24 }}>
+                <div>
+                    <Greeting t={tt} />
+                    <CountdownHero t={tt} lang={lang} />
+                    <QuickStats t={tt} />
+                    <UpcomingEvents t={tt} lang={lang} />
+                </div>
+                <div className="lg:pt-[50px]">
+                    <InviteStrip t={tt} lang={lang} />
+                    <NextSteps t={tt} />
+                    <UpNextTasks t={tt} />
+                    <PartnerStrip t={tt} lang={lang} />
+                    <ServisPromo en={lang === "en"} />
+                    <BlogStrip en={lang === "en"} />
+                </div>
+            </div>
+        </div>
+    );
+}
+
+/* Artifact ServisPromo — dashboard card for the.syinfinity's emcee service. */
+function ServisPromo({ en }: { en: boolean }) {
+    return (
+        <div style={{ paddingTop: 20 }}>
+            <Link href="/dashboard/servis" className="tap no-underline" style={{ cursor: "pointer", borderRadius: 18, overflow: "hidden", position: "relative", background: "linear-gradient(120deg, #A8566C 0%, #BE6A80 55%, #CF8396 100%)", color: "#FDF5F2", padding: "14px 16px", display: "flex", alignItems: "center", gap: 12, boxShadow: "0 10px 24px rgba(181,96,122,0.25)" }}>
+                <div style={{ width: 42, height: 42, borderRadius: 12, background: "rgba(255,255,255,0.14)", border: "0.5px solid rgba(195,211,190,0.5)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FDF5F2" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" /></svg>
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: "rgba(253,245,242,0.85)", fontWeight: 600 }}>Emcee the.syinfinity</div>
+                    <div className="font-heading" style={{ fontSize: 17, fontWeight: 600, fontStyle: "italic", marginTop: 2 }}>{en ? "Wedding emcee from RM800" : "Emcee majlis dari RM800"}</div>
+                </div>
+                <Ico.chevron size={18} color="#FDF5F2" />
+            </Link>
+        </div>
     );
 }

@@ -188,7 +188,7 @@ export default function NoteEditorPage({ params }: { params: Promise<{ id: strin
             placeholder="Tajuk"
             rows={1}
             aria-label="Tajuk nota"
-            className="w-full resize-none overflow-hidden bg-transparent focus:outline-none font-heading italic font-semibold placeholder:text-[#C9BC9C]"
+            className="w-full resize-none overflow-hidden bg-transparent focus:outline-none font-heading italic font-semibold placeholder:text-[#D8C2C7]"
             style={{ fontSize: 22, lineHeight: 1.2, color: JK.emerald }}
           />
         </div>
@@ -200,7 +200,7 @@ export default function NoteEditorPage({ params }: { params: Promise<{ id: strin
             placeholder="Mula menulis…"
             rows={8}
             aria-label="Isi nota"
-            className="w-full resize-none overflow-hidden bg-transparent focus:outline-none placeholder:text-[#C9BC9C]"
+            className="w-full resize-none overflow-hidden bg-transparent focus:outline-none placeholder:text-[#D8C2C7]"
             style={{ fontSize: 15, lineHeight: 1.6, color: JK.ink, minHeight: 180 }}
           />
         </div>
@@ -208,13 +208,13 @@ export default function NoteEditorPage({ params }: { params: Promise<{ id: strin
         {images.length > 0 && (
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5" style={{ padding: "0 14px 14px" }}>
             {images.map((img, i) => (
-              <div key={img.storage_path} className="relative aspect-square overflow-hidden rounded-lg" style={{ background: "#F5EBD9" }}>
+              <div key={img.storage_path} className="relative aspect-square overflow-hidden rounded-lg" style={{ background: "#F8E9E4" }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={img.url} alt={img.name} className="h-full w-full object-cover" />
                 <button
                   onClick={() => handleImageRemove(i)}
                   className="absolute top-1 right-1 flex items-center justify-center rounded-full"
-                  style={{ width: 24, height: 24, background: "rgba(31,26,18,0.65)", color: JK.cream }}
+                  style={{ width: 24, height: 24, background: "rgba(46,31,36,0.65)", color: JK.cream }}
                   aria-label="Buang gambar"
                 >
                   <X className="w-3 h-3" />
@@ -231,7 +231,7 @@ export default function NoteEditorPage({ params }: { params: Promise<{ id: strin
         </p>
         <div className="flex gap-2">
           <button className="jk-btn jk-btn-ghost flex-1" onClick={() => setShowDeleteConfirm(false)}>Batal</button>
-          <button className="jk-btn flex-1" style={{ background: "#9B2D2D", color: JK.cream }} onClick={handleDelete} disabled={deleteNote.isPending}>
+          <button className="jk-btn flex-1" style={{ background: "#C26F84", color: JK.cream }} onClick={handleDelete} disabled={deleteNote.isPending}>
             {deleteNote.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Padam"}
           </button>
         </div>

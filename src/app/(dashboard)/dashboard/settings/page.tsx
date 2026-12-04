@@ -5,7 +5,13 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Switch } from "@/components/ui/switch";
 import { Dialog } from "@/components/ui/custom-dialog";
-import { Page, PageHeader, Section, Panel, Field, Ico, JK } from "@/components/ui/jk";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { Page, ScreenHeader, Section, Panel, Field, Ico, JK, Card, Pill, Btn } from "@/components/ui/jk";
+import { SongketStrip } from "@/components/ui/songket-strip";
+import { useCoupleNames } from "@/lib/supabase/queries/rsvp";
+import { type ActivityLogRow, timeAgo } from "@/lib/activity-log";
+import { TRANSLATIONS } from "@/lib/i18n/translations";
 import { Bell, Lock, Globe, LogOut, ChevronRight, Copy, Check, RefreshCw, UserPlus, Clock, XCircle, CheckCircle } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { useUser } from "@/components/providers/user-provider";
@@ -30,6 +36,31 @@ export default function SettingsPage() {
     const supabase = createClient();
     const queryClient = useQueryClient();
     const { lang, setLang, t } = useLanguage();
+    const L = (ms: string, en: string) => (lang === "en" ? en : ms);
+    const couple = useCoupleNames();
+    const partnerA = members[0]?.full_name ?? user?.user_metadata?.full_name ?? "?";
+    const partnerB = members[1]?.full_name ?? (lang === "en" ? "Partner" : "Pasangan");
+    const { data: recent = [] } = useQuery({
+        queryKey: ["activity_log_recent", weddingId],
+        enabled: !!weddingId,
+        queryFn: async () => {
+            const { data, error } = await createClient().from("activity_log").select("*").eq("wedding_id", weddingId!).order("created_at", { ascending: false }).limit(5);
+            if (error) throw error;
+            return (data ?? []) as ActivityLogRow[];
+        },
+    });
+    const actionText = (raw: string) => {
+        const key = raw.startsWith("act.") ? raw : `act.${raw}`;
+        return TRANSLATIONS.en[key] || TRANSLATIONS.ms[key] ? t(key) : raw;
+    };
+    const shareInvite = async () => {
+        if (!inviteCode) return;
+        const text = L(`Jom rancang majlis kita sama-sama di the.syinfinity. Masukkan kod ini di Pasangan: ${inviteCode}\n${window.location.origin}`, `Let's plan our wedding together on the.syinfinity. Enter this code under Partner: ${inviteCode}\n${window.location.origin}`);
+        try {
+            if (navigator.share) await navigator.share({ text });
+            else { await navigator.clipboard.writeText(text); toast({ title: L("Jemputan disalin", "Invitation copied"), variant: "success" }); }
+        } catch { /* cancelled */ }
+    };
 
     // ── Local prefs ──────────────────────────────────────────
     const [notifications, setNotifications] = useState(true);
@@ -328,14 +359,82 @@ export default function SettingsPage() {
 
     return (
         <Page>
-            <PageHeader back="/dashboard" title={t("settings.title")} />
+            <ScreenHeader title={L("Pasangan", "Partner")} subtitle={L("Rancang bersama secara langsung", "Plan together, live")} />
+
+            {/* Couple hero */}
+            <div style={{ background: "linear-gradient(165deg, #FDF5F2, #F8E9E4)", borderRadius: 22, padding: 24, textAlign: "center", border: "1px solid rgba(157,181,154,0.4)", position: "relative", overflow: "hidden" }}>
+                <div style={{ position: "absolute", top: 0, left: 0, right: 0 }}><SongketStrip height={14} color="#6F8A6C" accent="#566F53" /></div>
+                <div style={{ paddingTop: 10, display: "flex", justifyContent: "center", gap: 12, alignItems: "center" }}>
+                    <PartnerAvatar name={couple?.bride ?? partnerA} role={L("Pengantin Perempuan", "Bride")} />
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="#6F8A6C" stroke="#6F8A6C" strokeWidth="1.6" aria-hidden><path d="M12 20s-7-4.5-9-9c-1.4-3 1-7 5-6 1.7.4 3 1.6 4 3 1-1.4 2.3-2.6 4-3 4-1 6.4 3 5 6-2 4.5-9 9-9 9z" /></svg>
+                    <PartnerAvatar name={couple?.groom ?? partnerB} role={L("Pengantin Lelaki", "Groom")} />
+                </div>
+                <div className="font-heading" style={{ fontSize: 18, fontStyle: "italic", color: "#9C4D63", marginTop: 14, fontWeight: 500 }}>
+                    {L("\"Rancang dengan hati, sambut dengan gembira\"", "\"Plan with heart, celebrate with joy\"")}
+                </div>
+                <div style={{ height: 14 }} />
+                <div style={{ position: "absolute", bottom: 0, left: 0, right: 0 }}><SongketStrip height={14} color="#6F8A6C" accent="#566F53" /></div>
+            </div>
+
+            {/* Connection status */}
+            <Section title={L("Status Sambungan", "Connection Status")}>
+                {members.length > 1 ? (
+                    <Card ornate style={{ padding: 18 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                            <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(156,77,99,0.1)", display: "flex", alignItems: "center", justifyContent: "center" }}><LinkIco size={22} /></div>
+                            <div style={{ flex: 1 }}>
+                                <div style={{ fontSize: 14, fontWeight: 600, color: "#9C4D63" }}>{L("Pasangan Disambungkan", "Partner Connected")}</div>
+                                <div style={{ fontSize: 12, color: "#7A6168", marginTop: 2 }}>
+                                    {L("Selari secara langsung sejak ", "Synced live since ")}
+                                    {new Date(members[members.length - 1].joined_at).toLocaleDateString(dateLocale, { day: "numeric", month: "short", year: "numeric" })}
+                                </div>
+                            </div>
+                            <Pill tone="emerald">{L("AKTIF", "ACTIVE")}</Pill>
+                        </div>
+                    </Card>
+                ) : (
+                    <Card ornate>
+                        <div style={{ textAlign: "center", padding: "12px 0 4px" }}>
+                            <div style={{ width: 56, height: 56, borderRadius: 16, margin: "0 auto 12px", background: "linear-gradient(135deg, #DCE6D8, #9DB59A)", display: "flex", alignItems: "center", justifyContent: "center" }}><LinkIco size={28} /></div>
+                            <div className="font-heading" style={{ fontSize: 20, fontWeight: 600, color: "#9C4D63", fontStyle: "italic" }}>{L("Jemput pasangan anda", "Invite your partner")}</div>
+                            <div style={{ fontSize: 13, color: "#7A6168", marginTop: 6, lineHeight: 1.5 }}>
+                                {L("Kongsi semua data perkahwinan — bajet, tetamu, senarai semak — dan rancang bersama.", "Share all your wedding data — budget, guests, checklist — and plan together.")}
+                            </div>
+                            <div style={{ marginTop: 16 }}>
+                                <Btn kind="primary" full onClick={shareInvite} disabled={!inviteCode}>{L("Hantar Jemputan", "Send Invitation")}</Btn>
+                            </div>
+                        </div>
+                    </Card>
+                )}
+            </Section>
+
+            {/* Recent activity */}
+            <Section title={L("Aktiviti Terkini", "Recent Activity")} href="/dashboard/activity">
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {recent.length === 0 && <div style={{ fontSize: 12.5, color: "#7A6168", padding: "4px 2px" }}>{L("Belum ada aktiviti.", "No activity yet.")}</div>}
+                    {recent.map((a) => {
+                        const who = members.find((m) => m.user_id === a.user_id)?.full_name ?? t("common.user");
+                        const mine = a.user_id === user?.id;
+                        return (
+                            <div key={a.id} style={{ display: "flex", gap: 12, padding: "10px 14px", background: "#fff", borderRadius: 12, border: "1px solid rgba(156,77,99,0.06)" }}>
+                                <div className="font-heading" style={{ width: 30, height: 30, borderRadius: "50%", background: mine ? "linear-gradient(135deg, #E8B4B8, #E5A3AE)" : "linear-gradient(135deg, #B4687D, #9C4D63)", color: "#FDF5F2", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 600, flexShrink: 0 }}>{who.charAt(0).toUpperCase()}</div>
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                    <div style={{ fontSize: 13, color: "#2E1F24" }}><span style={{ fontWeight: 600 }}>{who}</span> {actionText(a.action)}{a.entity_name ? ` · ${a.entity_name}` : ""}</div>
+                                    <div style={{ fontSize: 11, color: "#7A6168", marginTop: 1 }}>{timeAgo(a.created_at, t)}</div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            </Section>
 
             {/* Profile */}
+            <Section title={L("Akaun Saya", "My Account")}>
             <Panel>
                 <div className="jk-row" style={{ minHeight: 64 }}>
                     <span
                         className="flex items-center justify-center overflow-hidden rounded-full font-heading font-semibold flex-shrink-0"
-                        style={{ width: 44, height: 44, background: JK.emerald, color: JK.cream, fontSize: 18, border: "2px solid rgba(201,169,97,0.6)" }}
+                        style={{ width: 44, height: 44, background: JK.emerald, color: JK.cream, fontSize: 18, border: "2px solid rgba(157,181,154,0.6)" }}
                     >
                         {user?.user_metadata?.avatar_url
                             // eslint-disable-next-line @next/next/no-img-element
@@ -350,10 +449,15 @@ export default function SettingsPage() {
                         <Ico.edit size={14} /> {t("common.edit")}
                     </button>
                 </div>
+                <Link href="/dashboard/notes" className="jk-row no-underline">
+                    <span className="jk-glyph" style={{ background: JK.emeraldSoft, color: JK.emerald, width: 30, height: 30 }}><Ico.note size={15} /></span>
+                    <span className="jk-row-title flex-1">{L("Nota", "Notes")}</span>
+                    <ChevronRight className="h-4 w-4" style={{ color: JK.ink300 }} />
+                </Link>
             </Panel>
-
+            </Section>
             {/* Collaboration */}
-            <Section title={t("settings.section.collab")}>
+            <Section title={L("Kod Jemputan & Ahli", "Invite Code & Members")}>
                 <Panel>
                     {weddingLoading ? (
                         <div className="p-3"><div className="jk-skel" style={{ height: 56 }} /></div>
@@ -408,13 +512,13 @@ export default function SettingsPage() {
 
                             {/* Incoming requests */}
                             {pendingIncoming.map((req) => (
-                                <div key={req.id} className="jk-row" style={{ alignItems: "flex-start", background: "rgba(201,169,97,0.10)" }}>
-                                    <span className="jk-glyph" style={{ background: "rgba(201,169,97,0.25)", color: "#7A5C0B", width: 30, height: 30 }}>
+                                <div key={req.id} className="jk-row" style={{ alignItems: "flex-start", background: "rgba(157,181,154,0.10)" }}>
+                                    <span className="jk-glyph" style={{ background: "rgba(157,181,154,0.25)", color: "#5F7A5C", width: 30, height: 30 }}>
                                         <Clock className="h-3.5 w-3.5" />
                                     </span>
                                     <div className="flex-1 min-w-0">
                                         <div className="jk-row-title" style={{ fontWeight: 600 }}>{req.requester_name ?? t("common.user")}</div>
-                                        <div style={{ fontSize: 11.5, color: "#7A5C0B", lineHeight: 1.35, marginTop: 1 }}>{bringSummary(req)}</div>
+                                        <div style={{ fontSize: 11.5, color: "#5F7A5C", lineHeight: 1.35, marginTop: 1 }}>{bringSummary(req)}</div>
                                         <div className="flex gap-1.5 mt-2">
                                             <button
                                                 className="jk-btn jk-btn-primary jk-btn-sm"
@@ -439,16 +543,16 @@ export default function SettingsPage() {
                             ))}
 
                             {/* Join another wedding */}
-                            <div style={{ padding: "10px 12px 12px", borderTop: "1px solid rgba(15,76,58,0.07)" }}>
+                            <div style={{ padding: "10px 12px 12px", borderTop: "1px solid rgba(156,77,99,0.07)" }}>
                                 <div className="jk-label flex items-center gap-1.5 mb-1.5" style={{ color: JK.ink500 }}>
                                     <UserPlus className="h-3.5 w-3.5" /> {t("settings.joinOther")}
                                 </div>
                                 {myPending ? (
-                                    <div className="flex items-center gap-2 rounded-lg" style={{ background: "rgba(201,169,97,0.12)", padding: "8px 10px" }}>
-                                        <Clock className="h-4 w-4 flex-shrink-0" style={{ color: "#7A5C0B" }} />
+                                    <div className="flex items-center gap-2 rounded-lg" style={{ background: "rgba(157,181,154,0.12)", padding: "8px 10px" }}>
+                                        <Clock className="h-4 w-4 flex-shrink-0" style={{ color: "#5F7A5C" }} />
                                         <div className="flex-1 min-w-0">
                                             <div style={{ fontSize: 13, fontWeight: 600, color: "#5A440A" }}>{t("settings.merge.waiting", { name: myPending.owner_name })}</div>
-                                            <div style={{ fontSize: 11.5, color: "#7A5C0B" }}>{t("settings.merge.waitingBody")}</div>
+                                            <div style={{ fontSize: 11.5, color: "#5F7A5C" }}>{t("settings.merge.waitingBody")}</div>
                                         </div>
                                         <button className="jk-btn jk-btn-danger jk-btn-sm" onClick={() => handleCancelMyRequest(myPending.id)} disabled={cancelling}>
                                             <XCircle className="h-3.5 w-3.5" /> {t("settings.merge.cancel")}
@@ -538,9 +642,9 @@ export default function SettingsPage() {
                                     className="rounded-md transition-colors"
                                     style={{
                                         height: 28, padding: "0 10px", fontSize: 12, fontWeight: 700, border: 0, cursor: "pointer",
-                                        background: lang === l.value ? "#FFFDF8" : "transparent",
+                                        background: lang === l.value ? "#FFFFFF" : "transparent",
                                         color: lang === l.value ? JK.emerald : JK.ink500,
-                                        boxShadow: lang === l.value ? "0 1px 2px rgba(15,76,58,0.15)" : "none",
+                                        boxShadow: lang === l.value ? "0 1px 2px rgba(156,77,99,0.15)" : "none",
                                     }}
                                 >
                                     {l.value === "ms" ? "BM" : "EN"}
@@ -594,5 +698,25 @@ export default function SettingsPage() {
                 </div>
             </Dialog>
         </Page>
+    );
+}
+
+function PartnerAvatar({ name, role }: { name: string; role: string }) {
+    return (
+        <div style={{ textAlign: "center", minWidth: 0 }}>
+            <div className="font-heading" style={{ width: 64, height: 64, borderRadius: "50%", background: "linear-gradient(135deg, #B4687D, #9C4D63)", color: "#FDF5F2", fontSize: 26, fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto", border: "3px solid #9DB59A", boxShadow: "0 4px 12px rgba(156,77,99,0.2)" }}>
+                {name.charAt(0).toUpperCase()}
+            </div>
+            <div className="font-heading" style={{ fontSize: 14, fontWeight: 600, fontStyle: "italic", color: "#9C4D63", marginTop: 6, maxWidth: 120, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</div>
+            <div style={{ fontSize: 9.5, letterSpacing: 0.6, textTransform: "uppercase", color: "#6F8A6C", marginTop: 1 }}>{role}</div>
+        </div>
+    );
+}
+
+function LinkIco({ size }: { size: number }) {
+    return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#9C4D63" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+        </svg>
     );
 }

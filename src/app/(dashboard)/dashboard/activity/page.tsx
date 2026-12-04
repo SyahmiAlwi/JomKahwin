@@ -12,12 +12,12 @@ import { Page, PageHeader, Panel, Empty, Skeleton, Ico, JK } from "@/components/
 const PAGE_SIZE = 20;
 
 const ENTITY: Record<string, { tone: string; icon: keyof typeof Ico }> = {
-  event:     { tone: "#7A1F1F", icon: "calendar" },
+  event:     { tone: "#A8566C", icon: "calendar" },
   guest:     { tone: "#1F5E7A", icon: "users" },
   checklist: { tone: "#1F6B3D", icon: "check" },
-  budget:    { tone: "#9A7B2A", icon: "wallet" },
+  budget:    { tone: "#6F8A6C", icon: "wallet" },
   vendor:    { tone: "#6B3A7A", icon: "store" },
-  timetable: { tone: "#0F4C3A", icon: "clock" },
+  timetable: { tone: "#9C4D63", icon: "clock" },
 };
 
 // Maps legacy Malay action strings (stored in existing rows) to i18n keys so
@@ -111,13 +111,13 @@ export default function ActivityPage() {
                   </span>
                   <span
                     className="absolute flex items-center justify-center rounded-full"
-                    style={{ right: -3, bottom: -3, width: 16, height: 16, background: ent.tone, color: JK.cream, boxShadow: "0 0 0 2px #FFFDF8" }}
+                    style={{ right: -3, bottom: -3, width: 16, height: 16, background: ent.tone, color: JK.cream, boxShadow: "0 0 0 2px #FFFFFF" }}
                     aria-hidden
                   >
                     <I size={9} sw={2.4} />
                   </span>
                 </span>
-                <div className="flex-1 min-w-0" style={{ fontSize: 13, lineHeight: 1.4, color: "#3E3625" }}>
+                <div className="flex-1 min-w-0" style={{ fontSize: 13, lineHeight: 1.4, color: "#4A3539" }}>
                   <span style={{ fontWeight: 600, color: JK.ink }}>{name}</span>{" "}
                   {resolveAction(activity.action, t)}
                   {activity.entity_name && <span style={{ fontWeight: 600, color: ent.tone }}> {activity.entity_name}</span>}

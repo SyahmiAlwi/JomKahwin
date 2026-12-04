@@ -24,8 +24,15 @@ export type ChecklistTask = {
   notes: string;
   sort_order: number;
   is_important: boolean;
+  /* Migration 013 — absent until applied */
+  pic?: string | null;
+  due?: string | null;
   created_at: string;
 };
+
+/** Postgres/PostgREST "column does not exist" — a later migration is not applied yet. */
+const missingColumn = (e: { code?: string; message?: string } | null) =>
+  !!e && (e.code === "42703" || e.code === "PGRST204" || /column/i.test(e.message ?? ""));
 
 // Status cycle order: not_yet → in_progress → settle → not_yet (kiv via explicit action)
 export const STATUS_CYCLE: ChecklistStatus[] = ["not_yet", "in_progress", "settle"];
@@ -77,28 +84,26 @@ export function useAddChecklistTask() {
   const queryClient = useQueryClient();
   const { weddingId } = useWedding();
   return useMutation({
-    mutationFn: async ({ title, phase }: { title: string; phase: string }) => {
+    mutationFn: async ({ title, phase, notes = "", pic = "", due = null, important = false }: { title: string; phase: string; notes?: string; pic?: string; due?: string | null; important?: boolean }) => {
       if (!weddingId) throw new Error("Wedding not loaded");
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
-      const { data, error } = await supabase
-        .from("checklist_tasks")
-        .insert({
-          user_id: user.id,
-          wedding_id: weddingId,
-          title,
-          phase,
-          completed: false,
-          status: "not_yet",
-          assigned_to: [],
-          notes: "",
-          sort_order: 9999,
-          is_important: false,
-        })
-        .select()
-        .single();
+      const base = {
+        user_id: user.id,
+        wedding_id: weddingId,
+        title,
+        phase,
+        completed: false,
+        status: "not_yet",
+        assigned_to: [],
+        notes,
+        sort_order: 9999,
+        is_important: important,
+      };
+      let { data, error } = await supabase.from("checklist_tasks").insert({ ...base, pic, due }).select().single();
+      if (missingColumn(error)) ({ data, error } = await supabase.from("checklist_tasks").insert(base).select().single());
       if (error) throw error;
       return data as ChecklistTask;
     },
@@ -137,15 +142,18 @@ export function useUpdateChecklistDetails() {
       id,
       notes,
       assigned_to,
+      pic,
     }: {
       id: string;
       notes?: string;
       assigned_to?: string[];
+      pic?: string;
     }) => {
       const supabase = createClient();
       const patch: Record<string, unknown> = {};
       if (notes !== undefined) patch.notes = notes;
       if (assigned_to !== undefined) patch.assigned_to = assigned_to;
+      if (pic !== undefined) patch.pic = pic;
       const { data, error } = await supabase
         .from("checklist_tasks")
         .update(patch)

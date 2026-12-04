@@ -9,13 +9,30 @@ export type DbEvent = {
   name: string;
   date: string | null;
   type: string | null;
+  /* Migration 013 — absent until it is applied */
+  time?: string | null;
+  venue?: string | null;
+  guests?: number | null;
+  budget?: number | null;
   created_at: string;
 };
+
+export type EventDetails = { time?: string | null; venue?: string | null; guests?: number | null; budget?: number | null };
 
 export type NewEvent = {
   name: string;
   date: string;
   type: string;
+} & EventDetails;
+
+const DETAIL_KEYS = ["time", "venue", "guests", "budget"] as const;
+/** Postgres/PostgREST "column does not exist" — migration 013 not applied yet. */
+const missingColumn = (e: { code?: string; message?: string } | null) =>
+  !!e && (e.code === "42703" || e.code === "PGRST204" || /column/i.test(e.message ?? ""));
+const withoutDetails = <T extends Record<string, unknown>>(o: T) => {
+  const c: Record<string, unknown> = { ...o };
+  DETAIL_KEYS.forEach((k) => delete c[k]);
+  return c;
 };
 
 // ── Queries ──────────────────────────────────────────────────
@@ -52,11 +69,9 @@ export function useAddEvent() {
       } = await supabase.auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
-      const { data, error } = await supabase
-        .from("events")
-        .insert({ ...event, user_id: user.id, wedding_id: weddingId })
-        .select()
-        .single();
+      const row = { ...event, user_id: user.id, wedding_id: weddingId };
+      let { data, error } = await supabase.from("events").insert(row).select().single();
+      if (missingColumn(error)) ({ data, error } = await supabase.from("events").insert(withoutDetails(row)).select().single());
       if (error) throw error;
       return data as DbEvent;
     },
@@ -75,15 +90,11 @@ export function useUpdateEvent() {
       name?: string;
       date?: string;
       type?: string;
-    }) => {
+    } & EventDetails) => {
       const supabase = createClient();
       const { id, ...rest } = updates;
-      const { data, error } = await supabase
-        .from("events")
-        .update(rest)
-        .eq("id", id)
-        .select()
-        .single();
+      let { data, error } = await supabase.from("events").update(rest).eq("id", id).select().single();
+      if (missingColumn(error)) ({ data, error } = await supabase.from("events").update(withoutDetails(rest)).eq("id", id).select().single());
       if (error) throw error;
       return data as DbEvent;
     },

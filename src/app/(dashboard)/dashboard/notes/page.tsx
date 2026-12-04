@@ -39,11 +39,11 @@ function NoteRow({ note, onClick }: { note: Note; onClick: () => void }) {
         )}
       </div>
       {img && (
-        <span className="relative flex-shrink-0 overflow-hidden rounded-lg" style={{ width: 44, height: 44, background: "#F5EBD9" }}>
+        <span className="relative flex-shrink-0 overflow-hidden rounded-lg" style={{ width: 44, height: 44, background: "#F8E9E4" }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={img} alt="" className="h-full w-full object-cover" loading="lazy" />
           {note.images.length > 1 && (
-            <span className="absolute bottom-0.5 right-0.5 rounded px-1" style={{ fontSize: 9.5, fontWeight: 700, background: "rgba(31,26,18,0.7)", color: JK.cream }}>
+            <span className="absolute bottom-0.5 right-0.5 rounded px-1" style={{ fontSize: 9.5, fontWeight: 700, background: "rgba(46,31,36,0.7)", color: JK.cream }}>
               +{note.images.length - 1}
             </span>
           )}

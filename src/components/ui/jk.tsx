@@ -3,20 +3,21 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { MiniOrnament } from "@/components/ui/songket-strip";
 
 /* Compact page kit shared by every dashboard screen (see `.jk-*` in globals.css). */
 
 export const JK = {
-  emerald: "#0F4C3A",
-  emeraldSoft: "rgba(15,76,58,0.08)",
-  gold: "#C9A961",
-  goldDeep: "#9A7B2A",
-  rose: "#7A1F1F",
-  roseSoft: "rgba(122,31,31,0.08)",
-  ink: "#1F1A12",
-  ink500: "#6B6045",
-  ink300: "#A89B7A",
-  cream: "#FBF5E7",
+  emerald: "#9C4D63",
+  emeraldSoft: "rgba(156,77,99,0.08)",
+  gold: "#9DB59A",
+  goldDeep: "#6F8A6C",
+  rose: "#A8566C",
+  roseSoft: "rgba(168,86,108,0.08)",
+  ink: "#2E1F24",
+  ink500: "#7A6168",
+  ink300: "#B39CA2",
+  cream: "#FDF5F2",
 } as const;
 
 export function fmtMyr(n: number) {
@@ -27,28 +28,54 @@ export function Page({ children, className }: { children: ReactNode; className?:
   return <div className={cn("jk-page", className)}>{children}</div>;
 }
 
+/**
+ * Screen header. Without an action it is the centred ornament + italic serif
+ * title; with an action (e.g. AddButton) the title sits left and the action right.
+ */
 export function PageHeader({ title, meta, action, back }: { title: ReactNode; meta?: ReactNode; action?: ReactNode; back?: string }) {
+  const backBtn = back && (
+    <Link href={back} className="jk-icon-btn" aria-label="Kembali" style={{ marginLeft: -8, flexShrink: 0 }}>
+      <Ico.back />
+    </Link>
+  );
+  if (action) {
+    return (
+      <header style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, padding: "8px 4px 14px" }}>
+        {backBtn}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h1 className="jk-title" style={{ fontSize: 30, lineHeight: 1 }}>{title}</h1>
+          {meta && <div className="jk-meta" style={{ marginTop: 6, letterSpacing: 0.2 }}>{meta}</div>}
+        </div>
+        {action}
+      </header>
+    );
+  }
   return (
     <header className="jk-head">
-      {back && (
-        <Link href={back} className="jk-icon-btn" aria-label="Kembali" style={{ marginLeft: -8 }}>
-          <Ico.back />
-        </Link>
-      )}
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <h1 className="jk-title">{title}</h1>
-        {meta && <div className="jk-meta">{meta}</div>}
-      </div>
-      {action}
+      {back && <span className="jk-head-back">{backBtn}</span>}
+      <div className="jk-head-orn"><MiniOrnament /></div>
+      <h1 className="jk-title">{title}</h1>
+      {meta && <div className="jk-meta">{meta}</div>}
     </header>
   );
 }
 
+/** Round rose "+" button used in screen headers. */
 export function AddButton({ onClick, label }: { onClick: () => void; label: string }) {
   return (
-    <button type="button" className="jk-btn jk-btn-primary jk-btn-sm" onClick={onClick} style={{ height: 36, paddingRight: 12 }}>
-      <Ico.plus size={16} />
-      {label}
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="tap"
+      style={{
+        flexShrink: 0, width: 44, height: 44, borderRadius: 22, border: "none",
+        background: "#D4738A", color: "#FDF5F2", display: "flex", alignItems: "center", justifyContent: "center",
+        boxShadow: "0 4px 12px rgba(212,115,138,0.3)", cursor: "pointer",
+      }}
+    >
+      <Ico.plus size={20} sw={2.5} />
     </button>
   );
 }
@@ -58,18 +85,21 @@ export function Section({ title, action, href, onAction, children, first }: {
 }) {
   return (
     <section>
-      <div className="jk-sec" style={first ? { marginTop: 4 } : undefined}>
-        <h2 className="jk-sec-label">{title}</h2>
-        {action && href && <Link href={href} className="jk-sec-action">{action}</Link>}
-        {action && onAction && <button type="button" onClick={onAction} className="jk-sec-action">{action}</button>}
+      <div className="jk-sec" style={first ? { paddingTop: 4 } : undefined}>
+        <div className="jk-sec-title">
+          <span className="jk-sec-line" />
+          <h2 className="jk-sec-label">{title}</h2>
+        </div>
+        {action && href && <Link href={href} className="jk-sec-action">{action}<Ico.chevron size={14} /></Link>}
+        {action && onAction && <button type="button" onClick={onAction} className="jk-sec-action">{action}<Ico.chevron size={14} /></button>}
       </div>
       {children}
     </section>
   );
 }
 
-export function Panel({ children, className, pad, style }: { children: ReactNode; className?: string; pad?: boolean; style?: React.CSSProperties }) {
-  return <div className={cn("jk-panel", pad && "jk-panel-pad", className)} style={style}>{children}</div>;
+export function Panel({ children, className, pad, style, ornate }: { children: ReactNode; className?: string; pad?: boolean; style?: React.CSSProperties; ornate?: boolean }) {
+  return <div className={cn("jk-panel", pad && "jk-panel-pad", ornate && "is-ornate", className)} style={style}>{children}</div>;
 }
 
 export function Meter({ pct, color = JK.emerald, className }: { pct: number; color?: string; className?: string }) {
@@ -156,3 +186,116 @@ export const Ico = {
   pin: ({ size = 14, color = "currentColor", sw = 1.8 }: IP) => <svg {...svg(size, color, sw)}><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg>,
   more: ({ size = 18, color = "currentColor", sw = 2 }: IP) => <svg {...svg(size, color, sw)}><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></svg>,
 };
+
+/* ── Artifact primitives (1:1 with the design artifact's jk-shared) ── */
+
+export type PillTone = "gold" | "emerald" | "rose" | "cream" | "muted";
+const PILL: Record<PillTone, { bg: string; fg: string; bd: string }> = {
+  gold: { bg: "rgba(157,181,154,0.18)", fg: "#6F8A6C", bd: "rgba(157,181,154,0.5)" },
+  emerald: { bg: "rgba(156,77,99,0.1)", fg: "#9C4D63", bd: "rgba(156,77,99,0.25)" },
+  rose: { bg: "rgba(168,86,108,0.1)", fg: "#A8566C", bd: "rgba(168,86,108,0.25)" },
+  cream: { bg: "#F8E9E4", fg: "#4A3539", bd: "rgba(74,53,57,0.15)" },
+  muted: { bg: "rgba(0,0,0,0.04)", fg: "#7A6168", bd: "rgba(0,0,0,0.08)" },
+};
+export function Pill({ children, tone = "gold", style }: { children: ReactNode; tone?: PillTone; style?: React.CSSProperties }) {
+  const t = PILL[tone];
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 9px", borderRadius: 999, fontSize: 11, fontWeight: 600, letterSpacing: 0.2, background: t.bg, color: t.fg, border: `0.5px solid ${t.bd}`, whiteSpace: "nowrap", ...style }}>
+      {children}
+    </span>
+  );
+}
+
+export type BtnKind = "primary" | "gold" | "ghost" | "danger";
+const BTN: Record<BtnKind, { bg: string; fg: string; bd: string }> = {
+  primary: { bg: "linear-gradient(180deg, #B4687D 0%, #9C4D63 100%)", fg: "#FDF5F2", bd: "rgba(0,0,0,0.1)" },
+  gold: { bg: "linear-gradient(180deg, #C3D3BE 0%, #88A385 100%)", fg: "#2E1F24", bd: "rgba(111,138,108,0.5)" },
+  ghost: { bg: "transparent", fg: "#9C4D63", bd: "rgba(156,77,99,0.3)" },
+  danger: { bg: "#FDF5F2", fg: "#A8566C", bd: "rgba(168,86,108,0.3)" },
+};
+export function Btn({ children, kind = "primary", icon, onClick, style, full, disabled, type = "button", href }: {
+  children?: ReactNode; kind?: BtnKind; icon?: ReactNode; onClick?: () => void; style?: React.CSSProperties; full?: boolean; disabled?: boolean; type?: "button" | "submit"; href?: string;
+}) {
+  const k = BTN[kind];
+  const s: React.CSSProperties = {
+    display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "12px 18px", width: full ? "100%" : "auto",
+    borderRadius: 12, border: `1px solid ${k.bd}`, background: k.bg, color: k.fg, fontSize: 14, fontWeight: 600, letterSpacing: 0.1,
+    cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.6 : 1, textDecoration: "none",
+    boxShadow: kind === "primary" || kind === "gold" ? "0 1px 0 rgba(255,255,255,0.25) inset, 0 4px 12px rgba(0,0,0,0.12)" : "none",
+    ...style,
+  };
+  if (href) return <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noreferrer" className="tap" style={s}>{icon}{children}</a>;
+  return <button type={type} className="tap" onClick={onClick} disabled={disabled} style={s}>{icon}{children}</button>;
+}
+
+/** Artifact Card: white, r18, soft rose shadow; `ornate` adds the sage border. */
+export function Card({ children, style, ornate, onClick, className }: { children: ReactNode; style?: React.CSSProperties; ornate?: boolean; onClick?: () => void; className?: string }) {
+  return (
+    <div
+      onClick={onClick}
+      className={cn(onClick && "tap", className)}
+      style={{
+        background: "#fff", borderRadius: 18, padding: 16, position: "relative", cursor: onClick ? "pointer" : undefined,
+        boxShadow: "0 1px 0 rgba(156,77,99,0.04), 0 8px 24px rgba(156,77,99,0.06)",
+        border: ornate ? "1px solid rgba(157,181,154,0.45)" : "1px solid rgba(156,77,99,0.06)",
+        ...style,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Centred ornament + 30px italic title + small subtitle (artifact ScreenHeader). */
+export function ScreenHeader({ title, subtitle, back }: { title: ReactNode; subtitle?: ReactNode; back?: string }) {
+  return (
+    <div style={{ padding: "8px 20px 18px", textAlign: "center", position: "relative" }}>
+      {back && (
+        <Link href={back} className="jk-icon-btn" aria-label="Kembali" style={{ position: "absolute", left: 4, top: 4 }}>
+          <Ico.back />
+        </Link>
+      )}
+      <div style={{ display: "flex", justifyContent: "center", marginBottom: 4 }}><MiniOrnament /></div>
+      <h1 className="font-heading" style={{ fontSize: 30, fontWeight: 600, color: "#9C4D63", fontStyle: "italic", lineHeight: 1.1 }}>{title}</h1>
+      {subtitle && <div style={{ fontSize: 12, color: "#7A6168", marginTop: 4, letterSpacing: 0.3 }}>{subtitle}</div>}
+    </div>
+  );
+}
+
+/** Dashed "+ Tambah …" button used under lists in the artifact. */
+export function DashedAdd({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="tap"
+      style={{
+        appearance: "none", cursor: "pointer", padding: 14, borderRadius: 16, border: "1.5px dashed rgba(156,77,99,0.25)",
+        background: "rgba(255,255,255,0.4)", color: "#9C4D63", fontSize: 14, fontWeight: 600,
+        display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%",
+      }}
+    >
+      <Ico.plus size={18} /> {children}
+    </button>
+  );
+}
+
+/** Sage uppercase field label + child (artifact sheet forms). */
+export function SheetField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label style={{ display: "block" }}>
+      <div style={{ fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase", color: "#6F8A6C", fontWeight: 600, marginBottom: 4 }}>{label}</div>
+      {children}
+    </label>
+  );
+}
+
+export const inputSty: React.CSSProperties = {
+  width: "100%", padding: "12px 14px", border: "1px solid rgba(156,77,99,0.18)", borderRadius: 12, background: "#fff",
+  fontSize: 14, color: "#2E1F24", outline: "none",
+};
+
+/** Screen body wrapper: 16px side padding and 110px bottom like the artifact. */
+export function Screen({ children, label, wide }: { children: ReactNode; label?: string; wide?: boolean }) {
+  return <div data-screen-label={label} className={cn("jk-screen", wide && "jk-screen-wide")} style={{ padding: "8px 0 24px" }}>{children}</div>;
+}

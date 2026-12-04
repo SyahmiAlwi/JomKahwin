@@ -251,9 +251,9 @@ export default function EkadStudioPage() {
     return (
       <Shell>
         <div className="mx-auto mt-24 max-w-sm rounded-2xl bg-white p-6 text-center">
-          <h1 className="font-heading italic text-2xl" style={{ color: "#0F4C3A" }}>Tak dapat buka studio</h1>
-          <p className="mt-2 text-sm" style={{ color: "#6B6045" }}>{error}</p>
-          <p className="mt-2 text-[12px]" style={{ color: "#6B6045" }}>Pastikan migration 012 sudah dijalankan. Dari app, tutup dan buka semula studio.</p>
+          <h1 className="font-heading italic text-2xl" style={{ color: "#9C4D63" }}>Tak dapat buka studio</h1>
+          <p className="mt-2 text-sm" style={{ color: "#7A6168" }}>{error}</p>
+          <p className="mt-2 text-[12px]" style={{ color: "#7A6168" }}>Pastikan migration 012 sudah dijalankan. Dari app, tutup dan buka semula studio.</p>
           <button type="button" className="jk-btn jk-btn-primary mt-4" onClick={close}>Kembali</button>
         </div>
       </Shell>
@@ -262,7 +262,7 @@ export default function EkadStudioPage() {
   if (!draft) {
     return (
       <Shell>
-        <div className="flex min-h-dvh items-center justify-center text-sm" style={{ color: "#6B6045" }}>Membuka studio...</div>
+        <div className="flex min-h-dvh items-center justify-center text-sm" style={{ color: "#7A6168" }}>Membuka studio...</div>
       </Shell>
     );
   }
@@ -292,19 +292,19 @@ export default function EkadStudioPage() {
     guest: null,
   };
   const look = selected ? style.look?.[selected] ?? {} : {};
-  const swatches = [...new Set([T.ink, T.primary, T.accent, T.muted, T.decline, "#FFFFFF", "#1F1A12"])];
+  const swatches = [...new Set([T.ink, T.primary, T.accent, T.muted, T.decline, "#FFFFFF", "#2E1F24"])];
 
   return (
     <Shell>
       {/* Top bar */}
       <div
         className="sticky top-0 z-[60] flex items-center gap-2 px-3"
-        style={{ paddingTop: "max(env(safe-area-inset-top, 0px), 8px)", paddingBottom: 8, background: "rgba(251,245,231,0.96)", borderBottom: "1px solid rgba(201,169,97,0.35)", backdropFilter: "blur(10px)" }}
+        style={{ paddingTop: "max(env(safe-area-inset-top, 0px), 8px)", paddingBottom: 8, background: "rgba(253,245,242,0.96)", borderBottom: "1px solid rgba(157,181,154,0.35)", backdropFilter: "blur(10px)" }}
       >
         <button type="button" className="jk-btn jk-btn-ghost jk-btn-sm" onClick={close}>
           ‹ Kembali
         </button>
-        <div className="mx-auto flex rounded-full p-0.5" style={{ background: "rgba(15,76,58,0.08)" }} role="tablist" aria-label="Mod">
+        <div className="mx-auto flex rounded-full p-0.5" style={{ background: "rgba(156,77,99,0.08)" }} role="tablist" aria-label="Mod">
           {(["edit", "preview"] as const).map((m) => (
             <button
               key={m}
@@ -313,7 +313,7 @@ export default function EkadStudioPage() {
               aria-selected={mode === m}
               onClick={() => { setSelected(null); setMode(m); if (m === "preview") setPreviewKey((k) => k + 1); }}
               className="rounded-full px-3 py-1.5 text-[12.5px] font-semibold cursor-pointer"
-              style={{ background: mode === m ? "#0F4C3A" : "transparent", color: mode === m ? "#FBF5E7" : "#0F4C3A" }}
+              style={{ background: mode === m ? "#9C4D63" : "transparent", color: mode === m ? "#FDF5F2" : "#9C4D63" }}
             >
               {m === "edit" ? "Edit" : "Pratonton"}
             </button>
@@ -334,23 +334,23 @@ export default function EkadStudioPage() {
       {mode === "edit" && (
         <div
           className={`fixed inset-x-0 bottom-0 z-[60] ${ekadFontVars}`}
-          style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)", background: "rgba(255,253,248,0.98)", borderTop: "1px solid rgba(201,169,97,0.35)", boxShadow: "0 -8px 24px -12px rgba(15,76,58,0.3)" }}
+          style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)", background: "rgba(255,255,255,0.98)", borderTop: "1px solid rgba(157,181,154,0.35)", boxShadow: "0 -8px 24px -12px rgba(156,77,99,0.3)" }}
         >
           <div className="mx-auto max-w-md px-3 py-2.5">
             {selected ? (
               <div className="flex flex-col gap-2">
                 <div className="flex items-center">
-                  <span className="text-[12px] font-semibold" style={{ color: "#6B6045" }}>{lookName(selected)}</span>
-                  <button type="button" className="ml-auto text-[12px] font-semibold cursor-pointer" style={{ color: "#A8873E" }} onClick={() => setLook(selected, null)}>
+                  <span className="text-[12px] font-semibold" style={{ color: "#7A6168" }}>{lookName(selected)}</span>
+                  <button type="button" className="ml-auto text-[12px] font-semibold cursor-pointer" style={{ color: "#6F8A6C" }} onClick={() => setLook(selected, null)}>
                     Set semula
                   </button>
                   <button type="button" className="jk-btn jk-btn-primary jk-btn-sm ml-3" onClick={() => setSelected(null)}>Siap</button>
                 </div>
                 <div className="flex items-center gap-2">
                   <ToolBtn label="Kecilkan teks" onClick={() => setLook(selected, { size: Math.max(0.6, Math.round(((look.size ?? 1) - 0.1) * 10) / 10) })}>A−</ToolBtn>
-                  <span className="w-10 text-center text-[12px] tabular-nums" style={{ color: "#6B6045" }}>{Math.round((look.size ?? 1) * 100)}%</span>
+                  <span className="w-10 text-center text-[12px] tabular-nums" style={{ color: "#7A6168" }}>{Math.round((look.size ?? 1) * 100)}%</span>
                   <ToolBtn label="Besarkan teks" onClick={() => setLook(selected, { size: Math.min(2, Math.round(((look.size ?? 1) + 0.1) * 10) / 10) })}>A+</ToolBtn>
-                  <span className="mx-1 h-6 w-px" style={{ background: "rgba(15,76,58,0.15)" }} />
+                  <span className="mx-1 h-6 w-px" style={{ background: "rgba(156,77,99,0.15)" }} />
                   {(["left", "center", "right"] as const).map((a) => (
                     <ToolBtn key={a} label={`Jajar ${a === "left" ? "kiri" : a === "center" ? "tengah" : "kanan"}`} active={look.align === a} onClick={() => setLook(selected, { align: a })}>
                       <AlignIcon a={a} />
@@ -367,7 +367,7 @@ export default function EkadStudioPage() {
                       aria-label={`Warna ${col}`}
                       onClick={() => setLook(selected, { color: col })}
                       className="h-7 w-7 rounded-full cursor-pointer"
-                      style={{ background: col, boxShadow: look.color === col ? "0 0 0 2px #FFFDF8, 0 0 0 4px #0F4C3A" : "inset 0 0 0 1px rgba(0,0,0,0.15)" }}
+                      style={{ background: col, boxShadow: look.color === col ? "0 0 0 2px #FFFFFF, 0 0 0 4px #9C4D63" : "inset 0 0 0 1px rgba(0,0,0,0.15)" }}
                     />
                   ))}
                   <label className="relative h-7 w-7 cursor-pointer overflow-hidden rounded-full" style={{ background: "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)" }} aria-label="Warna lain">
@@ -378,30 +378,30 @@ export default function EkadStudioPage() {
             ) : (
               <div className="flex flex-col gap-2.5">
                 <div className="flex items-center gap-2 overflow-x-auto">
-                  <span className="w-12 flex-shrink-0 text-[11px] font-semibold uppercase tracking-wide" style={{ color: "#6B6045" }}>Tema</span>
+                  <span className="w-12 flex-shrink-0 text-[11px] font-semibold uppercase tracking-wide" style={{ color: "#7A6168" }}>Tema</span>
                   {Object.values(EKAD_THEMES).map((t) => (
                     <button
                       key={t.id}
                       type="button"
                       onClick={() => patch({ ekad_theme: t.id as EkadThemeId })}
                       className="flex flex-shrink-0 items-center gap-1.5 rounded-full py-1 pl-1 pr-2.5 cursor-pointer"
-                      style={{ border: `1.5px solid ${draft.ekad_theme === t.id ? "#0F4C3A" : "rgba(15,76,58,0.15)"}` }}
+                      style={{ border: `1.5px solid ${draft.ekad_theme === t.id ? "#9C4D63" : "rgba(156,77,99,0.15)"}` }}
                       aria-pressed={draft.ekad_theme === t.id}
                     >
                       <span className="h-5 w-5 rounded-full" style={{ background: `linear-gradient(135deg, ${t.hero} 50%, ${t.accent} 50%)`, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.12)" }} />
-                      <span className="text-[12px] font-semibold" style={{ color: "#1F1A12" }}>{t.name}</span>
+                      <span className="text-[12px] font-semibold" style={{ color: "#2E1F24" }}>{t.name}</span>
                     </button>
                   ))}
                 </div>
                 <div className="flex items-center gap-2 overflow-x-auto">
-                  <span className="w-12 flex-shrink-0 text-[11px] font-semibold uppercase tracking-wide" style={{ color: "#6B6045" }}>Font</span>
+                  <span className="w-12 flex-shrink-0 text-[11px] font-semibold uppercase tracking-wide" style={{ color: "#7A6168" }}>Font</span>
                   {FONTS.map((f) => (
                     <button
                       key={f.id}
                       type="button"
                       onClick={() => patchStyle((s) => ({ ...s, font: f.id }))}
                       className="flex-shrink-0 rounded-full px-3 py-1 text-[15px] cursor-pointer"
-                      style={{ fontFamily: f.css, border: `1.5px solid ${(style.font ?? "klasik") === f.id ? "#0F4C3A" : "rgba(15,76,58,0.15)"}`, color: "#1F1A12" }}
+                      style={{ fontFamily: f.css, border: `1.5px solid ${(style.font ?? "klasik") === f.id ? "#9C4D63" : "rgba(156,77,99,0.15)"}`, color: "#2E1F24" }}
                       aria-pressed={(style.font ?? "klasik") === f.id}
                     >
                       {f.name}
@@ -409,7 +409,7 @@ export default function EkadStudioPage() {
                   ))}
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="w-12 flex-shrink-0 text-[11px] font-semibold uppercase tracking-wide" style={{ color: "#6B6045" }}>Gambar</span>
+                  <span className="w-12 flex-shrink-0 text-[11px] font-semibold uppercase tracking-wide" style={{ color: "#7A6168" }}>Gambar</span>
                   <button type="button" className="jk-btn jk-btn-ghost jk-btn-sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
                     {uploading ? "Memuat naik..." : draft.ekad_cover_url ? "Tukar gambar" : "Tambah gambar"}
                   </button>
@@ -426,7 +426,7 @@ export default function EkadStudioPage() {
                     }}
                   />
                 </div>
-                <p className="text-[11.5px]" style={{ color: "#6B6045" }}>Tekan mana-mana teks pada kad untuk ubah. Guna ↑ ↓ dan 👁 untuk susun atau sorok seksyen.</p>
+                <p className="text-[11.5px]" style={{ color: "#7A6168" }}>Tekan mana-mana teks pada kad untuk ubah. Guna ↑ ↓ dan 👁 untuk susun atau sorok seksyen.</p>
               </div>
             )}
           </div>
@@ -437,7 +437,7 @@ export default function EkadStudioPage() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-dvh" style={{ background: "#F3EDDD" }}>{children}</div>;
+  return <div className="min-h-dvh" style={{ background: "#F8E9E4" }}>{children}</div>;
 }
 
 function ToolBtn({ label, active, onClick, children }: { label: string; active?: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -448,7 +448,7 @@ function ToolBtn({ label, active, onClick, children }: { label: string; active?:
       aria-pressed={active}
       onClick={onClick}
       className="flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-[13px] font-bold cursor-pointer"
-      style={{ border: `1px solid ${active ? "#0F4C3A" : "rgba(15,76,58,0.18)"}`, background: active ? "rgba(15,76,58,0.08)" : "#FFFDF8", color: "#0F4C3A" }}
+      style={{ border: `1px solid ${active ? "#9C4D63" : "rgba(156,77,99,0.18)"}`, background: active ? "rgba(156,77,99,0.08)" : "#FFFFFF", color: "#9C4D63" }}
     >
       {children}
     </button>

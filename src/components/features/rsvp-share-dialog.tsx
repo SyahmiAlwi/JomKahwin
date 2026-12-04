@@ -123,7 +123,7 @@ export function Switch({ on, onClick, disabled, label }: { on: boolean; onClick:
       onClick={onClick}
       disabled={disabled}
       className="relative flex-shrink-0 rounded-full transition-colors cursor-pointer"
-      style={{ width: 44, height: 26, background: on ? JK.emerald : "rgba(15,76,58,0.18)", border: 0 }}
+      style={{ width: 44, height: 26, background: on ? JK.emerald : "rgba(156,77,99,0.18)", border: 0 }}
     >
       <span
         className="absolute top-[3px] rounded-full transition-all"

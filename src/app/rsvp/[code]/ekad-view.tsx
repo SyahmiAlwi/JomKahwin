@@ -348,7 +348,7 @@ export function EkadView({
         </article>
 
         <p className="mt-6 text-center text-[11px]" style={{ color: T.muted }}>
-          E-Kad oleh <span className="font-semibold">JomKahwin!</span>
+          E-Kad oleh <span className="font-semibold">the.syinfinity</span>
         </p>
       </main>
 

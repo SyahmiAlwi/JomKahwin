@@ -2,361 +2,357 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Page, PageHeader, Panel, Field, Skeleton, Empty, Ico, JK } from "@/components/ui/jk";
 import { useToast } from "@/components/ui/use-toast";
-import { RsvpSharePanel, Switch } from "@/components/features/rsvp-share-dialog";
-import { EKAD_THEMES, DEFAULT_GREETING, type EkadThemeId } from "@/lib/ekad/themes";
-import {
-  useRsvpSettings,
-  useUpdateRsvpSettings,
-  useUploadEkadCover,
-  type RsvpSettings,
-  type EkadScheduleItem,
-  type EkadContact,
-} from "@/lib/supabase/queries/rsvp";
+import { Page, ScreenHeader, Card, Btn, inputSty, Skeleton, Ico } from "@/components/ui/jk";
+import { Switch } from "@/components/features/rsvp-share-dialog";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { useEvents } from "@/lib/supabase/queries/events";
+import { useGuests } from "@/lib/supabase/queries/guests";
+import { useRsvpSettings, useUpdateRsvpSettings, useUploadEkadCover, rsvpUrl, type RsvpSettings, type RsvpInvite, type EkadScheduleItem, type EkadContact } from "@/lib/supabase/queries/rsvp";
+import { INV_THEMES, INV_ORDER, invTheme, NAME_FONTS, BODY_FONTS, invFontStyle, invFontClass, InvCover } from "@/components/features/invitation-art";
+import { InvitationView, INV_FONTS_HREF, fmtHari, fmtTarikhLong, type InvStyle, type Th } from "@/components/features/invitation-view";
+import { chipBtn, fmtTime } from "@/lib/tentatif";
+
+/* Kad Jemputan — 1:1 with the artifact's JemputanScreen (+ FontPicker, WaTemplates), saved to Supabase. */
 
 type Draft = {
-  rsvp_title: string;
-  rsvp_host: string;
-  ekad_groom: string;
-  ekad_bride: string;
-  rsvp_date: string;
-  rsvp_time: string;
-  rsvp_venue: string;
-  rsvp_map_url: string;
-  rsvp_note: string;
-  rsvp_deadline: string;
-  ekad_theme: EkadThemeId;
-  ekad_parents: string;
-  ekad_greeting: string;
-  ekad_schedule: EkadScheduleItem[];
-  ekad_contacts: EkadContact[];
-  ekad_show_wishes: boolean;
+  design: string; nameFont: string; bodyFont: string; slots: string;
+  brideShort: string; groomShort: string; brideFull: string; groomFull: string; hosts: string; greeting: string;
+  title: string; date: string; time: string; venue: string; mapUrl: string; deadline: string; note: string;
+  schedule: EkadScheduleItem[]; contacts: EkadContact[]; showWishes: boolean;
 };
 
-const toDraft = (s: RsvpSettings): Draft => ({
-  rsvp_title: s.rsvp_title ?? "Walimatul Urus",
-  rsvp_host: s.rsvp_host ?? "",
-  ekad_groom: s.ekad_groom ?? "",
-  ekad_bride: s.ekad_bride ?? "",
-  rsvp_date: s.rsvp_date ?? "",
-  rsvp_time: s.rsvp_time ?? "",
-  rsvp_venue: s.rsvp_venue ?? "",
-  rsvp_map_url: s.rsvp_map_url ?? "",
-  rsvp_note: s.rsvp_note ?? "",
-  rsvp_deadline: s.rsvp_deadline ?? "",
-  ekad_theme: (s.ekad_theme as EkadThemeId) ?? "zamrud",
-  ekad_parents: s.ekad_parents ?? "",
-  ekad_greeting: s.ekad_greeting ?? "",
-  ekad_schedule: s.ekad_schedule?.length ? s.ekad_schedule : [],
-  ekad_contacts: s.ekad_contacts?.length ? s.ekad_contacts : [],
-  ekad_show_wishes: s.ekad_show_wishes ?? true,
-});
-
-const txt = (v: string) => (v.trim() === "" ? null : v.trim());
-
-const SCHEDULE_PRESET: EkadScheduleItem[] = [
-  { time: "11:00 pagi", label: "Ketibaan tetamu & jamuan" },
-  { time: "12:30 tgh", label: "Ketibaan pengantin" },
-  { time: "4:00 ptg", label: "Majlis bersurai" },
-];
+const toDraft = (s: RsvpSettings): Draft => {
+  const st = (s.ekad_style ?? {}) as InvStyle;
+  const [a, b] = (s.rsvp_host ?? "").split(/\s*&\s*/);
+  return {
+    design: (INV_THEMES as Record<string, unknown>)[s.ekad_theme] ? s.ekad_theme : "blush",
+    nameFont: st.nameFont ?? "asal", bodyFont: st.bodyFont ?? "asal", slots: st.slots ?? "",
+    brideShort: st.brideShort ?? a ?? "", groomShort: st.groomShort ?? b ?? "",
+    brideFull: s.ekad_bride ?? "", groomFull: s.ekad_groom ?? "", hosts: s.ekad_parents ?? "", greeting: s.ekad_greeting ?? "",
+    title: s.rsvp_title ?? "Walimatul Urus", date: s.rsvp_date ?? "", time: s.rsvp_time ?? "", venue: s.rsvp_venue ?? "", mapUrl: s.rsvp_map_url ?? "",
+    deadline: s.rsvp_deadline ?? "", note: s.rsvp_note ?? "", schedule: s.ekad_schedule ?? [], contacts: s.ekad_contacts ?? [], showWishes: s.ekad_show_wishes ?? true,
+  };
+};
+const txt = (v: string) => (v.trim() ? v.trim() : null);
+const lbl: React.CSSProperties = { fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase", color: "#6F8A6C", fontWeight: 600, marginBottom: 4 };
 
 export default function EkadPage() {
   const { toast } = useToast();
+  const { lang } = useLanguage();
+  const en = lang === "en";
+  const L = (ms: string, e: string) => (en ? e : ms);
   const { data: settings, isLoading, error } = useRsvpSettings();
+  const { data: rawEvents = [] } = useEvents();
+  const { data: guests = [] } = useGuests();
   const update = useUpdateRsvpSettings();
   const upload = useUploadEkadCover();
   const fileRef = useRef<HTMLInputElement>(null);
-
-  // null = no unsaved edits; show what's stored.
   const [edits, setEdits] = useState<Draft | null>(null);
+  const [preview, setPreview] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   if (isLoading) return <Skeleton rows={6} />;
   if (error || !settings) {
     return (
       <Page>
-        <PageHeader title="E-Kad" back="/dashboard" />
-        <Panel><Empty title="Tak dapat muatkan E-Kad" body="Pastikan migration 010 dan 011 sudah dijalankan dalam Supabase." /></Panel>
+        <ScreenHeader title={L("Kad Jemputan", "Invitation")} />
+        <Card style={{ padding: 20, textAlign: "center", color: "#7A6168", fontSize: 14 }}>{L("Tak dapat muatkan kad. Pastikan migration 010–012 sudah dijalankan dalam Supabase.", "Could not load the card. Make sure migrations 010–012 are applied in Supabase.")}</Card>
       </Page>
     );
   }
 
-  const draft = edits ?? toDraft(settings);
+  const d = edits ?? toDraft(settings);
   const dirty = edits !== null;
-  const patch = (p: Partial<Draft>) => setEdits({ ...draft, ...p });
-  const bind = (k: keyof Draft) => ({
-    value: draft[k] as string,
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => patch({ [k]: e.target.value } as Partial<Draft>),
-  });
+  const patch = (p: Partial<Draft>) => setEdits({ ...d, ...p });
+  const th = invTheme(d.design) as Th;
+  const events = [...rawEvents].sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
+  const link = rsvpUrl(settings.rsvp_code);
+  const bride = d.brideShort || "Aisyah", groom = d.groomShort || "Ali";
+  const dateText = d.date ? fmtTarikhLong(d.date, en) : "";
 
-  const setRow = <K extends "ekad_schedule" | "ekad_contacts">(k: K, i: number, p: Partial<Draft[K][number]>) =>
-    patch({ [k]: (draft[k] as Draft[K][number][]).map((r, j) => (j === i ? { ...r, ...p } : r)) } as Partial<Draft>);
-  const removeRow = (k: "ekad_schedule" | "ekad_contacts", i: number) =>
-    patch({ [k]: (draft[k] as unknown[]).filter((_, j) => j !== i) } as Partial<Draft>);
+  const hadir = guests.filter((g) => g.rsvp_status === "hadir");
+  const tidak = guests.filter((g) => g.rsvp_status === "tidak").length;
+  const pending = guests.filter((g) => g.rsvp_status === "pending").length;
+  const pax = hadir.reduce((s, g) => s + (g.pax || 1), 0);
 
-  const save = async () => {
-    if (draft.rsvp_map_url.trim() && !/^https?:\/\//i.test(draft.rsvp_map_url.trim())) {
-      toast({ title: "Pautan peta mesti bermula dengan https://", variant: "error" });
-      return;
-    }
+  const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { /* blocked */ } };
+
+  const save = async (open?: boolean) => {
+    if (d.mapUrl.trim() && !/^https?:\/\//i.test(d.mapUrl.trim())) { toast({ title: L("Pautan peta mesti bermula dengan https://", "Map link must start with https://"), variant: "error" }); return; }
     const firstSetup = !settings.rsvp_host && !settings.rsvp_venue;
     try {
       await update.mutateAsync({
-        rsvp_title: txt(draft.rsvp_title),
-        rsvp_host: txt(draft.rsvp_host),
-        ekad_groom: txt(draft.ekad_groom),
-        ekad_bride: txt(draft.ekad_bride),
-        rsvp_date: txt(draft.rsvp_date),
-        rsvp_time: txt(draft.rsvp_time),
-        rsvp_venue: txt(draft.rsvp_venue),
-        rsvp_map_url: txt(draft.rsvp_map_url),
-        rsvp_note: txt(draft.rsvp_note),
-        rsvp_deadline: txt(draft.rsvp_deadline),
-        ekad_theme: draft.ekad_theme,
-        ekad_parents: txt(draft.ekad_parents),
-        ekad_greeting: txt(draft.ekad_greeting),
-        ekad_schedule: draft.ekad_schedule
-          .map((s) => ({ time: s.time.trim(), label: s.label.trim() }))
-          .filter((s) => s.label),
-        ekad_contacts: draft.ekad_contacts
-          .map((c) => ({ name: c.name.trim(), role: c.role.trim(), phone: c.phone.trim() }))
-          .filter((c) => c.name && c.phone),
-        ekad_show_wishes: draft.ekad_show_wishes,
-        ...(firstSetup ? { rsvp_enabled: true } : {}),
+        ekad_theme: d.design,
+        ekad_style: { ...(settings.ekad_style ?? {}), nameFont: d.nameFont, bodyFont: d.bodyFont, slots: d.slots.trim(), brideShort: d.brideShort.trim(), groomShort: d.groomShort.trim() } as RsvpSettings["ekad_style"],
+        rsvp_host: d.brideShort.trim() || d.groomShort.trim() ? `${d.brideShort.trim()} & ${d.groomShort.trim()}` : null,
+        ekad_bride: txt(d.brideFull), ekad_groom: txt(d.groomFull), ekad_parents: txt(d.hosts), ekad_greeting: txt(d.greeting),
+        rsvp_title: txt(d.title), rsvp_date: txt(d.date), rsvp_time: txt(d.time), rsvp_venue: txt(d.venue), rsvp_map_url: txt(d.mapUrl),
+        rsvp_deadline: txt(d.deadline), rsvp_note: txt(d.note),
+        ekad_schedule: d.schedule.map((s) => ({ time: s.time.trim(), label: s.label.trim() })).filter((s) => s.label),
+        ekad_contacts: d.contacts.map((c) => ({ name: c.name.trim(), role: c.role.trim(), phone: c.phone.trim() })).filter((c) => c.name && c.phone),
+        ekad_show_wishes: d.showWishes,
+        ...(firstSetup || open ? { rsvp_enabled: true } : {}),
       });
       setEdits(null);
-      toast({ title: firstSetup ? "E-Kad disimpan & dibuka" : "E-Kad disimpan", variant: "default" });
+      toast({ title: L("Kad jemputan disimpan", "Invitation saved"), variant: "success" });
     } catch (err) {
-      toast({ title: "Ralat", description: err instanceof Error ? err.message : "Cuba lagi", variant: "error" });
+      toast({ title: L("Ralat", "Error"), description: err instanceof Error ? err.message : "", variant: "error" });
     }
+  };
+
+  const pickEvent = (id: string) => {
+    const e = events.find((x) => x.id === id);
+    if (e) patch({ title: e.name || d.title, date: e.date?.slice(0, 10) ?? d.date, time: e.time ?? d.time, venue: e.venue ?? d.venue });
+  };
+  const fromAturCara = () => {
+    try {
+      const raw = JSON.parse(localStorage.getItem("jomkahwin_timetable_slots") || "[]") as { time: string; activity?: string; title?: string; ev?: string }[];
+      const ev = events.find((e) => e.date?.slice(0, 10) === d.date);
+      const rows = raw.filter((s) => !ev || !s.ev || s.ev === ev.id).sort((a, b) => a.time.localeCompare(b.time)).map((s) => ({ time: /^\d{1,2}:\d{2}$/.test(s.time) ? fmtTime(s.time, en) : s.time, label: s.activity ?? s.title ?? "" })).filter((s) => s.label);
+      if (rows.length) patch({ schedule: rows }); else toast({ title: L("Atur Cara masih kosong", "Programme is empty"), variant: "error" });
+    } catch { /* ignore */ }
   };
 
   const onPickCover = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
+    const file = e.target.files?.[0]; e.target.value = "";
     if (!file) return;
-    try {
-      await upload.mutateAsync(file);
-      toast({ title: "Gambar dikemas kini", variant: "default" });
-    } catch (err) {
-      toast({ title: "Tak dapat muat naik", description: err instanceof Error ? err.message : "Cuba lagi", variant: "error" });
-    }
+    try { await upload.mutateAsync(file); toast({ title: L("Gambar dikemas kini", "Photo updated"), variant: "success" }); }
+    catch (err) { toast({ title: L("Tak dapat muat naik", "Upload failed"), description: err instanceof Error ? err.message : "", variant: "error" }); }
   };
 
-  const removeCover = async () => {
-    try {
-      await update.mutateAsync({ ekad_cover_url: null });
-    } catch (err) {
-      toast({ title: "Ralat", description: err instanceof Error ? err.message : "Cuba lagi", variant: "error" });
-    }
+  const previewInvite: RsvpInvite = {
+    title: txt(d.title), host: `${bride} & ${groom}`, groom: txt(d.groomFull), bride: txt(d.brideFull), date: txt(d.date), time: txt(d.time), venue: txt(d.venue),
+    map_url: txt(d.mapUrl), note: txt(d.note), deadline: txt(d.deadline), closed: false, theme: d.design, parents: txt(d.hosts), greeting: txt(d.greeting),
+    schedule: d.schedule.filter((s) => s.label), contacts: d.contacts.filter((c) => c.name && c.phone), cover_url: settings.ekad_cover_url, style: null, wishes: null, guest: null,
   };
+  const style: InvStyle = { nameFont: d.nameFont, bodyFont: d.bodyFont, slots: d.slots, brideShort: bride, groomShort: groom };
+
+  const by = d.deadline ? fmtTarikhLong(d.deadline, en) : "";
+  const date = d.date ? `${fmtHari(d.date, en)}, ${fmtTarikhLong(d.date, en)}` : "";
+  const venue1 = d.venue.split("\n")[0];
+  const tpl: [string, string][] = en
+    ? [["Invitation", `Assalamualaikum & greetings 🌸\n\nYou are warmly invited to the wedding of ${bride} & ${groom}.\n📅 ${date}\n📍 ${venue1}\n\nInvitation & RSVP: ${link}${by ? `\n\nKindly RSVP by ${by}.` : ""}\n\nThank you 🤍`],
+       ["RSVP reminder", `Assalamualaikum 🌸 A gentle reminder to RSVP for ${bride} & ${groom}'s wedding${by ? ` by ${by}` : ""}, so we can plan the food and seating.\n\nRSVP here: ${link}\n\nThank you!`],
+       ["Thank you", `Assalamualaikum 🤍 Thank you so much for celebrating with us on ${date}. Your presence and prayers mean the world to us.\n\n— ${bride} & ${groom}`]]
+    : [["Jemputan", `Assalamualaikum & salam sejahtera 🌸\n\nDengan segala hormatnya, anda dijemput ke majlis perkahwinan ${bride} & ${groom}.\n📅 ${date}\n📍 ${venue1}\n\nKad jemputan & RSVP: ${link}${by ? `\n\nMohon RSVP sebelum ${by}.` : ""}\n\nTerima kasih 🤍`],
+       ["Peringatan RSVP", `Assalamualaikum 🌸 Sekadar peringatan mesra untuk RSVP majlis ${bride} & ${groom}${by ? ` sebelum ${by}` : ""}, supaya kami dapat merancang hidangan dan tempat duduk.\n\nRSVP di sini: ${link}\n\nTerima kasih!`],
+       ["Terima kasih", `Assalamualaikum 🤍 Terima kasih kerana sudi meraikan kami pada ${date}. Kehadiran dan doa anda amat bermakna buat kami.\n\n— ${bride} & ${groom}`]];
+
+  const fontRow = (label: string, map: Record<string, string[]>, key: "nameFont" | "bodyFont", sample: string) => (
+    <div style={{ marginTop: 10 }}>
+      <div style={{ fontSize: 12, color: "#7A6168", fontWeight: 600, marginBottom: 6 }}>{label}</div>
+      <div role="radiogroup" aria-label={label} style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 4, scrollbarWidth: "none" }}>
+        {Object.entries(map).map(([k, [name, fam, kind]]) => {
+          const on = d[key] === k;
+          return (
+            <button key={k} role="radio" aria-checked={on} onClick={() => patch({ [key]: k } as Partial<Draft>)} className="tap"
+              style={{ flexShrink: 0, minWidth: 108, padding: "8px 12px", borderRadius: 14, cursor: "pointer", textAlign: "left", border: on ? "2px solid #9C4D63" : "1px solid rgba(156,77,99,0.18)", background: "#fff" }}>
+              <div style={{ fontFamily: fam, fontSize: kind === "script" ? 26 : key === "nameFont" ? 21 : 16, color: "#2E1F24", lineHeight: 1.15, whiteSpace: "nowrap", fontStyle: key === "nameFont" && !kind && k !== "cinzel" ? "italic" : "normal" }}>{sample}</div>
+              <div style={{ fontSize: 10.5, color: on ? "#9C4D63" : "#7A6168", fontWeight: 600, marginTop: 4, whiteSpace: "nowrap" }}>{k === "asal" ? L("Asal · ", "Default · ") : ""}{name}</div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+  const field = (label: string, k: keyof Draft, props: React.InputHTMLAttributes<HTMLInputElement> = {}, full = false) => (
+    <label style={full ? { gridColumn: "1 / -1" } : undefined}>
+      <div style={lbl}>{label}</div>
+      <input value={d[k] as string} onChange={(e) => patch({ [k]: e.target.value } as Partial<Draft>)} style={inputSty} {...props} />
+    </label>
+  );
 
   return (
     <Page>
-      <PageHeader title="E-Kad" meta={settings.rsvp_enabled ? "Dibuka kepada tetamu" : "Ditutup"} back="/dashboard" />
+      <link rel="stylesheet" href={INV_FONTS_HREF} />
+      <style>{`.inv-root .serif{font-family:var(--serif)} .inv-script .serif{font-style:normal !important;font-weight:400 !important;letter-spacing:0 !important;text-transform:none !important}`}</style>
+      <div data-screen-label="Jemputan">
+        <ScreenHeader title={L("Kad Jemputan", "Invitation")} subtitle={L("Jemputan online dengan RSVP terus ke senarai tetamu", "Online invitation with RSVP straight to your guest list")} />
 
-      <Panel pad>
-        <RsvpSharePanel settings={settings} />
-      </Panel>
-
-      <Link
-        href="/ekad-studio"
-        className="mt-3 flex items-center gap-3 rounded-2xl p-3.5 no-underline"
-        style={{ background: "linear-gradient(135deg, #13573F, #0F4C3A 55%, #0A3328)", color: "#FBF5E7" }}
-        onClick={(e) => {
-          if (dirty && !confirm("Ada perubahan belum disimpan. Teruskan ke studio tanpa simpan?")) e.preventDefault();
-        }}
-      >
-        <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl" style={{ background: "rgba(201,169,97,0.25)" }}>
-          <Ico.edit size={18} color="#E2C989" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[14px] font-semibold">Edit terus atas kad</span>
-          <span className="block text-[12px] opacity-80">Taip pada kad, tukar font, saiz, warna dan susunan seksyen.</span>
-        </span>
-        <Ico.chevron size={16} color="#E2C989" />
-      </Link>
-
-      {/* Theme */}
-      <SectionLabel>Tema</SectionLabel>
-      <Panel pad>
-        <div role="radiogroup" aria-label="Tema E-Kad" className="grid grid-cols-4 gap-2">
-          {Object.values(EKAD_THEMES).map((t) => {
-            const on = draft.ekad_theme === t.id;
+        <div style={{ ...lbl, marginBottom: 8 }}>{L("Pilih reka bentuk", "Choose a design")}</div>
+        <div role="radiogroup" aria-label={L("Reka bentuk", "Design")} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
+          {(INV_ORDER as string[]).map((k) => {
+            const t2 = invTheme(k) as Th;
+            const on = d.design === k;
             return (
-              <button
-                key={t.id}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => patch({ ekad_theme: t.id })}
-                className="flex flex-col items-center gap-1.5 rounded-xl p-2 cursor-pointer"
-                style={{ border: `1.5px solid ${on ? JK.emerald : "rgba(15,76,58,0.12)"}`, background: on ? JK.emeraldSoft : "transparent" }}
-              >
-                <span className="relative block h-12 w-full overflow-hidden rounded-lg" style={{ background: t.bg }}>
-                  <span className="absolute inset-x-1.5 top-1.5 h-5 rounded" style={{ background: t.hero, border: t.id === "putih" ? `1px solid ${t.line}` : 0 }} />
-                  <span className="absolute left-1/2 top-[30px] h-1.5 w-6 -translate-x-1/2 rounded-full" style={{ background: t.accent }} />
-                </span>
-                <span className="text-[11.5px] font-semibold" style={{ color: JK.ink }}>{t.name}</span>
+              <button key={k} role="radio" aria-checked={on} onClick={() => patch({ design: k })} className="tap inv-root"
+                style={{ padding: 0, cursor: "pointer", borderRadius: 16, overflow: "hidden", textAlign: "left", border: on ? "2px solid #9C4D63" : "1px solid rgba(156,77,99,0.15)", background: "#fff", boxShadow: on ? "0 10px 22px rgba(156,77,99,0.18)" : "0 3px 10px rgba(156,77,99,0.05)", ...invFontStyle("asal", "asal") }}>
+                <div style={{ height: 150, overflow: "hidden", background: t2.pageColor }}>
+                  <InvCover th={t2} bride={bride} groom={groom} dateText={dateText} venue={undefined} compact />
+                </div>
+                <div style={{ padding: "8px 10px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, fontFamily: "var(--font-body), sans-serif" }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: "#2E1F24" }}>{t2.name}</span>
+                  {on && <span style={{ fontSize: 11, color: "#9C4D63", fontWeight: 700 }}>✓</span>}
+                </div>
               </button>
             );
           })}
         </div>
-      </Panel>
 
-      {/* Cover */}
-      <SectionLabel>Gambar muka depan</SectionLabel>
-      <Panel pad>
-        <div className="flex items-center gap-3">
-          <div
-            className="flex h-20 w-16 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg"
-            style={{ background: EKAD_THEMES[draft.ekad_theme].hero }}
-          >
-            {settings.ekad_cover_url ? (
+        <div style={{ padding: "16px 0 0" }}>
+          <div style={{ ...lbl, marginBottom: 2 }}>{L("Gaya tulisan", "Lettering")}</div>
+          {fontRow(L("Nama pengantin", "Couple's names"), NAME_FONTS as Record<string, string[]>, "nameFont", bride)}
+          {fontRow(L("Teks kad", "Card text"), BODY_FONTS as Record<string, string[]>, "bodyFont", "Walimatul Urus 16.05")}
+        </div>
+
+        <div style={{ padding: "16px 0 0", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14, alignItems: "start" }}>
+          <div onClick={() => setPreview(true)} className="tap" style={{ cursor: "pointer", borderRadius: 22, overflow: "hidden", position: "relative", border: `1px solid ${th.border}`, boxShadow: "0 14px 30px rgba(156,77,99,0.14)", background: th.card }}>
+            <div className={`inv-root ${invFontClass(d.nameFont)}`} style={invFontStyle(d.nameFont, d.bodyFont)}>
+              <InvCover th={th} bride={bride} groom={groom} dateText={d.date ? `${fmtHari(d.date, en)}, ${fmtTarikhLong(d.date, en)}` : ""} venue={venue1} compact={false} />
+            </div>
+            <div style={{ background: th.card, textAlign: "center", padding: "0 20px 20px" }}>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 16px", borderRadius: 999, background: th.btn, color: th.btnInk, fontSize: 13, fontWeight: 600 }}>✉ {L("Buka kad jemputan", "Open invitation")}</div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <Card ornate style={{ padding: 16 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                <div style={lbl}>{L("Pautan jemputan", "Invitation link")}</div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "#7A6168" }}>
+                  {settings.rsvp_enabled ? L("Dibuka", "Open") : L("Ditutup", "Closed")}
+                  <Switch on={settings.rsvp_enabled} onClick={() => update.mutate({ rsvp_enabled: !settings.rsvp_enabled })} label={L("Buka kad kepada tetamu", "Open card to guests")} />
+                </div>
+              </div>
+              <div style={{ fontSize: 12.5, color: "#4A3539", wordBreak: "break-all", background: "#FDF5F2", borderRadius: 10, padding: "10px 12px", border: "1px solid rgba(156,77,99,0.12)" }}>{link}</div>
+              <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                <div style={{ flex: 1 }}><Btn kind="primary" full onClick={copy}>{copied ? L("Disalin ✓", "Copied ✓") : L("Salin pautan", "Copy link")}</Btn></div>
+                <div style={{ flex: 1 }}><Btn kind="ghost" full onClick={() => setPreview(true)}>{L("Pratonton", "Preview")}</Btn></div>
+              </div>
+            </Card>
+            <Card style={{ padding: 16 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+                <div style={lbl}>{L("Ringkasan RSVP", "RSVP summary")}</div>
+                <Link href="/dashboard/guests" className="tap no-underline" style={{ color: "#6F8A6C", fontSize: 12, fontWeight: 600, display: "flex", alignItems: "center" }}>{L("Tetamu", "Guests")}<Ico.chevron size={14} /></Link>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8, marginTop: 6 }}>
+                {([[L("Hadir", "Attending"), `${pax} pax`, "#6F8A6C"], [L("Tidak hadir", "Not attending"), tidak, "#A8566C"], [L("Belum jawab", "No reply"), pending, "#B39CA2"]] as const).map(([l, v, c]) => (
+                  <div key={l} style={{ background: "#FDF5F2", borderRadius: 12, padding: "10px 8px", textAlign: "center" }}>
+                    <div className="font-heading" style={{ fontSize: 22, fontWeight: 600, color: c, whiteSpace: "nowrap" }}>{v}</div>
+                    <div style={{ fontSize: 11, color: "#7A6168", marginTop: 2 }}>{l}</div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+        </div>
+
+        <SecHead title={L("Butiran kad", "Card details")} />
+        <Card style={{ padding: 16, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+          {field(L("Nama pendek pengantin perempuan", "Bride's short name"), "brideShort", { placeholder: "Aisyah" })}
+          {field(L("Nama pendek pengantin lelaki", "Groom's short name"), "groomShort", { placeholder: "Ali" })}
+          {field(L("Nama penuh pengantin perempuan", "Bride's full name"), "brideFull", { placeholder: "Nur Aisyah binti Hassan" })}
+          {field(L("Nama penuh pengantin lelaki", "Groom's full name"), "groomFull", { placeholder: "Muhammad Ali bin Ahmad" })}
+          {field(L("Tuan rumah (ibu bapa)", "Hosts (parents)"), "hosts", { placeholder: "Encik Hassan & Puan Aminah" })}
+          {events.length > 0 && (
+            <label>
+              <div style={lbl}>{L("Majlis pada kad", "Event on the card")}</div>
+              <select value={events.find((e) => e.date?.slice(0, 10) === d.date && e.name === d.title)?.id ?? ""} onChange={(e) => pickEvent(e.target.value)} style={inputSty}>
+                <option value="">{L("Pilih dari Majlis…", "Pick from Events…")}</option>
+                {events.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+              </select>
+            </label>
+          )}
+          {field(L("Tajuk majlis", "Event title"), "title", { placeholder: "Walimatul Urus" })}
+          {field(L("Tarikh", "Date"), "date", { type: "date" })}
+          {field(L("Masa", "Time"), "time", { placeholder: L("11 pagi – 4 petang", "11am – 4pm") })}
+          {field(L("Lokasi", "Venue"), "venue", { placeholder: "Dewan Seri Melati, Shah Alam" })}
+          {field(L("Pautan Google Maps (pilihan)", "Google Maps link (optional)"), "mapUrl", { type: "url", inputMode: "url", placeholder: "https://maps.app.goo.gl/..." })}
+          {field(L("Tarikh akhir RSVP", "RSVP by"), "deadline", { type: "date" })}
+          {field(L("Slot masa (asingkan dengan koma)", "Time slots (comma separated)"), "slots", { placeholder: "11:00 pagi – 12:30 tgh, 12:30 tgh – 2:00 petang" }, true)}
+          <label style={{ gridColumn: "1 / -1" }}>
+            <div style={lbl}>{L("Ayat jemputan (pilihan)", "Invitation wording (optional)")}</div>
+            <textarea value={d.greeting} onChange={(e) => patch({ greeting: e.target.value })} rows={3} placeholder={L("menjemput Dato' / Datin / Tuan / Puan / Encik / Cik ke majlis perkahwinan puteri kesayangan kami", "invite you to the wedding of our beloved daughter")} style={{ ...inputSty, resize: "vertical" }} />
+          </label>
+          <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 12 }}>
+            {settings.ekad_cover_url && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={settings.ekad_cover_url} alt="Gambar muka depan" className="h-full w-full object-cover" />
-            ) : (
-              <Ico.heart size={20} color={EKAD_THEMES[draft.ekad_theme].accent} />
+              <img src={settings.ekad_cover_url} alt="" style={{ width: 48, height: 60, objectFit: "cover", borderRadius: 10 }} />
             )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[12.5px]" style={{ color: JK.ink500 }}>
-              Pilihan. Gambar potret pre-wedding paling cantik. Maksimum 5MB.
-            </p>
-            <div className="mt-2 flex gap-2">
-              <button type="button" className="jk-btn jk-btn-ghost jk-btn-sm" onClick={() => fileRef.current?.click()} disabled={upload.isPending}>
-                {upload.isPending ? "Memuat naik..." : settings.ekad_cover_url ? "Tukar" : "Muat naik"}
-              </button>
-              {settings.ekad_cover_url && (
-                <button type="button" className="jk-btn jk-btn-ghost jk-btn-sm" onClick={removeCover} disabled={update.isPending}>Buang</button>
-              )}
-            </div>
-            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onPickCover} />
-          </div>
-        </div>
-      </Panel>
-
-      {/* Details */}
-      <SectionLabel>Butiran majlis</SectionLabel>
-      <Panel pad>
-        <div className="jk-form">
-          <div className="jk-form-row">
-            <Field label="Majlis"><input className="jk-input" placeholder="Walimatul Urus" {...bind("rsvp_title")} /></Field>
-            <Field label="Nama pendek"><input className="jk-input" placeholder="Aisyah & Ali" {...bind("rsvp_host")} /></Field>
-          </div>
-          <Field label="Nama penuh pengantin lelaki"><input className="jk-input" placeholder="Muhammad Ali bin Ahmad" {...bind("ekad_groom")} /></Field>
-          <Field label="Nama penuh pengantin perempuan"><input className="jk-input" placeholder="Nur Aisyah binti Hassan" {...bind("ekad_bride")} /></Field>
-          <div className="jk-form-row">
-            <Field label="Tarikh"><input type="date" className="jk-input" {...bind("rsvp_date")} /></Field>
-            <Field label="Masa"><input className="jk-input" placeholder="11 pagi – 4 petang" {...bind("rsvp_time")} /></Field>
-          </div>
-          <Field label="Lokasi"><textarea className="jk-input" rows={2} placeholder={"Dewan Seri Melati\nSeksyen 7, Shah Alam"} {...bind("rsvp_venue")} /></Field>
-          <Field label="Pautan Google Maps (pilihan)"><input type="url" inputMode="url" className="jk-input" placeholder="https://maps.app.goo.gl/..." {...bind("rsvp_map_url")} /></Field>
-        </div>
-      </Panel>
-
-      {/* Invitation text */}
-      <SectionLabel>Ayat jemputan</SectionLabel>
-      <Panel pad>
-        <div className="jk-form">
-          <Field label="Nama ibu bapa (satu baris setiap keluarga)">
-            <textarea className="jk-input" rows={3} placeholder={"Encik Ahmad bin Ali & Puan Siti binti Abu\nEncik Hassan bin Omar & Puan Aminah binti Yusof"} {...bind("ekad_parents")} />
-          </Field>
-          <Field label="Ayat jemputan">
-            <textarea className="jk-input" rows={4} placeholder={DEFAULT_GREETING} {...bind("ekad_greeting")} />
-          </Field>
-          <p className="text-[12px]" style={{ color: JK.ink500 }}>Biarkan kosong untuk guna ayat lalai.</p>
-        </div>
-      </Panel>
-
-      {/* Schedule */}
-      <SectionLabel>Aturcara</SectionLabel>
-      <Panel pad>
-        <div className="jk-form">
-          {draft.ekad_schedule.length === 0 && (
-            <button type="button" className="jk-btn jk-btn-ghost jk-btn-sm" onClick={() => patch({ ekad_schedule: SCHEDULE_PRESET })}>
-              Guna contoh aturcara
-            </button>
-          )}
-          {draft.ekad_schedule.map((s, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <input className="jk-input" style={{ width: 110, flexShrink: 0 }} aria-label="Masa" placeholder="11:00 pagi" value={s.time} onChange={(e) => setRow("ekad_schedule", i, { time: e.target.value })} />
-              <input className="jk-input" aria-label="Acara" placeholder="Ketibaan tetamu" value={s.label} onChange={(e) => setRow("ekad_schedule", i, { label: e.target.value })} />
-              <button type="button" className="jk-icon-btn is-danger" style={{ width: 34, height: 34, flexShrink: 0 }} aria-label="Buang baris" onClick={() => removeRow("ekad_schedule", i)}>
-                <Ico.trash size={14} />
-              </button>
-            </div>
-          ))}
-          <button type="button" className="jk-btn jk-btn-ghost jk-btn-sm" onClick={() => patch({ ekad_schedule: [...draft.ekad_schedule, { time: "", label: "" }] })}>
-            <Ico.plus size={14} /> Tambah acara
-          </button>
-        </div>
-      </Panel>
-
-      {/* Contacts */}
-      <SectionLabel>Hubungi (wakil keluarga)</SectionLabel>
-      <Panel pad>
-        <div className="jk-form">
-          {draft.ekad_contacts.map((c, i) => (
-            <div key={i} className="flex flex-col gap-2 rounded-xl p-2.5" style={{ border: "1px solid rgba(15,76,58,0.12)" }}>
-              <div className="flex items-center gap-2">
-                <input className="jk-input" aria-label="Nama" placeholder="Pak Long Hassan" value={c.name} onChange={(e) => setRow("ekad_contacts", i, { name: e.target.value })} />
-                <button type="button" className="jk-icon-btn is-danger" style={{ width: 34, height: 34, flexShrink: 0 }} aria-label="Buang wakil" onClick={() => removeRow("ekad_contacts", i)}>
-                  <Ico.trash size={14} />
-                </button>
+            <div style={{ flex: 1 }}>
+              <div style={lbl}>{L("Gambar pada kad (pilihan)", "Photo on the card (optional)")}</div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button onClick={() => fileRef.current?.click()} disabled={upload.isPending} className="tap" style={chipBtn(false)}>{upload.isPending ? L("Memuat naik...", "Uploading...") : settings.ekad_cover_url ? L("Tukar", "Change") : L("Muat naik", "Upload")}</button>
+                {settings.ekad_cover_url && <button onClick={() => update.mutate({ ekad_cover_url: null })} className="tap" style={chipBtn(false)}>{L("Buang", "Remove")}</button>}
               </div>
-              <div className="jk-form-row">
-                <input className="jk-input" aria-label="Hubungan" placeholder="Bapa pengantin" value={c.role} onChange={(e) => setRow("ekad_contacts", i, { role: e.target.value })} />
-                <input className="jk-input" type="tel" inputMode="tel" aria-label="Telefon" placeholder="012-345 6789" value={c.phone} onChange={(e) => setRow("ekad_contacts", i, { phone: e.target.value })} />
-              </div>
+              <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPickCover} />
             </div>
-          ))}
-          <button type="button" className="jk-btn jk-btn-ghost jk-btn-sm" onClick={() => patch({ ekad_contacts: [...draft.ekad_contacts, { name: "", role: "", phone: "" }] })}>
-            <Ico.plus size={14} /> Tambah wakil
-          </button>
-        </div>
-      </Panel>
-
-      {/* RSVP options */}
-      <SectionLabel>RSVP</SectionLabel>
-      <Panel pad>
-        <div className="jk-form">
-          <div className="jk-form-row">
-            <Field label="Tarikh akhir RSVP"><input type="date" className="jk-input" {...bind("rsvp_deadline")} /></Field>
-            <div />
           </div>
-          <Field label="Nota untuk tetamu (pilihan)">
-            <textarea className="jk-input" rows={2} placeholder="Kod pakaian: tema hijau zamrud" {...bind("rsvp_note")} />
-          </Field>
-          <div className="flex items-center justify-between gap-3">
+          <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
             <div>
-              <div className="text-sm font-semibold" style={{ color: JK.ink }}>Papar ucapan tetamu</div>
-              <div className="text-[12px]" style={{ color: JK.ink500 }}>Ucapan dari RSVP dipaparkan pada kad.</div>
+              <div style={{ fontSize: 13.5, fontWeight: 600, color: "#2E1F24" }}>{L("Papar ucapan tetamu", "Show guest wishes")}</div>
+              <div style={{ fontSize: 12, color: "#7A6168" }}>{L("Ucapan dari RSVP dipaparkan pada kad.", "Wishes from RSVPs appear on the card.")}</div>
             </div>
-            <Switch on={draft.ekad_show_wishes} onClick={() => patch({ ekad_show_wishes: !draft.ekad_show_wishes })} label="Papar ucapan tetamu" />
+            <Switch on={d.showWishes} onClick={() => patch({ showWishes: !d.showWishes })} label={L("Papar ucapan tetamu", "Show guest wishes")} />
+          </div>
+        </Card>
+
+        <SecHead title={L("Atur cara pada kad", "Programme on the card")} />
+        <Card style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+          {d.schedule.map((s, i) => (
+            <div key={i} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <input value={s.time} onChange={(e) => patch({ schedule: d.schedule.map((r, j) => (j === i ? { ...r, time: e.target.value } : r)) })} placeholder="11:00 pagi" aria-label={L("Masa", "Time")} style={{ ...inputSty, width: 110, flexShrink: 0 }} />
+              <input value={s.label} onChange={(e) => patch({ schedule: d.schedule.map((r, j) => (j === i ? { ...r, label: e.target.value } : r)) })} placeholder={L("Ketibaan tetamu", "Guests arrive")} aria-label={L("Acara", "Item")} style={inputSty} />
+              <button onClick={() => patch({ schedule: d.schedule.filter((_, j) => j !== i) })} aria-label={L("Buang", "Remove")} className="tap" style={{ ...chipBtn(false), color: "#B39CA2", flexShrink: 0 }}><Ico.trash size={13} /></button>
+            </div>
+          ))}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button onClick={() => patch({ schedule: [...d.schedule, { time: "", label: "" }] })} className="tap" style={chipBtn(false)}><Ico.plus size={13} /> {L("Tambah acara", "Add item")}</button>
+            <button onClick={fromAturCara} className="tap" style={chipBtn(false)}>{L("Ambil dari Atur Cara", "Copy from Programme")}</button>
+          </div>
+        </Card>
+
+        <SecHead title={L("Hubungi (wakil keluarga)", "Contacts (family)")} />
+        <Card style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+          {d.contacts.map((c, i) => (
+            <div key={i} style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr auto", gap: 8, alignItems: "center" }}>
+              <input value={c.name} onChange={(e) => patch({ contacts: d.contacts.map((r, j) => (j === i ? { ...r, name: e.target.value } : r)) })} placeholder={L("Nama", "Name")} style={inputSty} />
+              <input value={c.role} onChange={(e) => patch({ contacts: d.contacts.map((r, j) => (j === i ? { ...r, role: e.target.value } : r)) })} placeholder={L("Bapa pengantin", "Bride's father")} style={inputSty} />
+              <input value={c.phone} type="tel" inputMode="tel" onChange={(e) => patch({ contacts: d.contacts.map((r, j) => (j === i ? { ...r, phone: e.target.value } : r)) })} placeholder="012-345 6789" style={inputSty} />
+              <button onClick={() => patch({ contacts: d.contacts.filter((_, j) => j !== i) })} aria-label={L("Buang", "Remove")} className="tap" style={{ ...chipBtn(false), color: "#B39CA2" }}><Ico.trash size={13} /></button>
+            </div>
+          ))}
+          <div><button onClick={() => patch({ contacts: [...d.contacts, { name: "", role: "", phone: "" }] })} className="tap" style={chipBtn(false)}><Ico.plus size={13} /> {L("Tambah wakil", "Add contact")}</button></div>
+        </Card>
+
+        <SecHead title={L("Templat mesej WhatsApp", "WhatsApp message templates")} />
+        <TemplateGrid tpl={tpl} en={en} />
+      </div>
+
+      {dirty && (
+        <div className="sticky z-30 mt-4" style={{ bottom: "calc(72px + env(safe-area-inset-bottom, 0px))" }}>
+          <div style={{ display: "flex", gap: 8, borderRadius: 16, padding: 8, background: "rgba(253,245,242,0.96)", boxShadow: "0 6px 20px -8px rgba(156,77,99,0.35)", border: "1px solid rgba(157,181,154,0.35)" }}>
+            <Btn kind="ghost" onClick={() => setEdits(null)} disabled={update.isPending}>{L("Batal", "Cancel")}</Btn>
+            <div style={{ flex: 1 }}><Btn kind="primary" full onClick={() => save()} disabled={update.isPending}>{update.isPending ? L("Menyimpan...", "Saving...") : L("Simpan kad", "Save card")}</Btn></div>
           </div>
         </div>
-      </Panel>
+      )}
 
-      {/* Save bar: sits above the bottom nav */}
-      <div className="sticky z-30 mt-4" style={{ bottom: "calc(72px + env(safe-area-inset-bottom, 0px))" }}>
-        <div className="flex gap-2 rounded-2xl p-2" style={{ background: "rgba(251,245,231,0.96)", boxShadow: "0 6px 20px -8px rgba(15,76,58,0.35)", border: "1px solid rgba(201,169,97,0.35)" }}>
-          {dirty && (
-            <button type="button" className="jk-btn jk-btn-ghost" onClick={() => setEdits(null)} disabled={update.isPending}>Batal</button>
-          )}
-          <button type="button" className="jk-btn jk-btn-primary flex-1" onClick={save} disabled={!dirty || update.isPending}>
-            {update.isPending ? "Menyimpan..." : dirty ? "Simpan E-Kad" : "Semua disimpan"}
-          </button>
-        </div>
-      </div>
+      {preview && <InvitationView invite={previewInvite} code={settings.rsvp_code} token={null} design={d.design} style={style} onClose={() => setPreview(false)} demo />}
     </Page>
   );
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
+function SecHead({ title }: { title: string }) {
+  return <div className="jk-sec"><span className="jk-sec-line" /><h2 className="jk-sec-label">{title}</h2></div>;
+}
+
+function TemplateGrid({ tpl, en }: { tpl: [string, string][]; en: boolean }) {
+  const [copied, setCopied] = useState(-1);
+  const copy = async (i: number, text: string) => { try { await navigator.clipboard.writeText(text); setCopied(i); setTimeout(() => setCopied(-1), 1500); } catch { /* blocked */ } };
   return (
-    <div className="jk-sec">
-      <h2 className="jk-sec-label">{children}</h2>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 10 }}>
+      {tpl.map(([title, text], i) => (
+        <div key={i} style={{ background: "#fff", borderRadius: 16, padding: 14, border: "1px solid rgba(156,77,99,0.1)", display: "flex", flexDirection: "column" }}>
+          <div style={{ fontSize: 13.5, fontWeight: 700, color: "#9C4D63" }}>{title}</div>
+          <div style={{ fontSize: 12.5, color: "#4A3539", whiteSpace: "pre-wrap", marginTop: 8, flex: 1, background: "#FDF5F2", borderRadius: 10, padding: 10, lineHeight: 1.5, overflowWrap: "anywhere" }}>{text}</div>
+          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+            <button onClick={() => copy(i, text)} className="tap" style={{ ...chipBtn(false), flex: 1, justifyContent: "center" }}>{copied === i ? (en ? "Copied ✓" : "Disalin ✓") : en ? "Copy" : "Salin"}</button>
+            <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer" style={{ ...chipBtn(true), flex: 1, justifyContent: "center" }}>WhatsApp</a>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

@@ -54,7 +54,7 @@ export function Dialog({ isOpen, onClose, title, children, className }: DialogPr
                         transition={{ duration: 0.18 }}
                         onClick={onClose}
                         className="fixed inset-0 z-[60]"
-                        style={{ background: "rgba(11,30,24,0.45)" }}
+                        style={{ background: "rgba(110,51,73,0.5)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" }}
                     />
 
                     <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-4 pointer-events-none">
@@ -67,26 +67,30 @@ export function Dialog({ isOpen, onClose, title, children, className }: DialogPr
                             exit={from}
                             transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
                             className={cn(
-                                "pointer-events-auto relative w-full sm:max-w-md max-h-[88vh] overflow-y-auto",
-                                "rounded-t-[20px] sm:rounded-2xl px-4 pt-3 pb-4 sm:p-5",
+                                "pointer-events-auto relative w-full sm:max-w-[560px] max-h-[85vh] overflow-y-auto",
+                                "rounded-t-[24px] sm:rounded-[24px] px-[18px] pt-3 pb-6",
                                 className
                             )}
                             style={{
-                                background: "#FFFDF8",
-                                boxShadow: "0 -8px 40px rgba(11,30,24,0.18)",
+                                background: "#FDF5F2",
+                                boxShadow: "0 -10px 40px rgba(0,0,0,0.25)",
                                 paddingBottom: wide ? undefined : "calc(16px + env(safe-area-inset-bottom, 0px))",
                             }}
                             onClick={(e) => e.stopPropagation()}
                         >
-                            <div className="sm:hidden mx-auto mb-2 h-1 w-9 rounded-full" style={{ background: "rgba(15,76,58,0.18)" }} />
+                            <div className="absolute left-1/2 -translate-x-1/2" style={{ top: 6, width: 36, height: 4, borderRadius: 2, background: "rgba(156,77,99,0.18)" }} />
 
-                            <div className="flex items-center gap-3 mb-3">
-                                {title && (
-                                    <h2 className="flex-1 min-w-0 font-heading italic font-semibold text-[21px] leading-tight" style={{ color: "#0F4C3A" }}>
-                                        {title}
-                                    </h2>
-                                )}
-                                <button onClick={onClose} className="jk-icon-btn ml-auto" aria-label="Tutup" style={{ width: 32, height: 32 }}>
+                            <div
+                                className="flex items-center justify-between"
+                                style={{ margin: "0 -18px 16px", padding: "6px 16px 8px", borderBottom: "0.5px solid rgba(157,181,154,0.3)" }}
+                            >
+                                <button onClick={onClose} className="tap" style={{ border: 0, background: "transparent", color: "#9C4D63", fontSize: 14, fontWeight: 500, cursor: "pointer", width: 56, textAlign: "left" }}>
+                                    Batal
+                                </button>
+                                <h2 className="flex-1 min-w-0 truncate text-center font-heading" style={{ fontSize: 17, fontWeight: 600, fontStyle: "italic", color: "#9C4D63" }}>
+                                    {title}
+                                </h2>
+                                <button onClick={onClose} className="jk-icon-btn" aria-label="Tutup" style={{ width: 32, height: 32, marginLeft: 24 }}>
                                     <X className="h-4 w-4" />
                                 </button>
                             </div>
