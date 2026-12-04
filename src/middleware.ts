@@ -2,6 +2,21 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function middleware(request: NextRequest) {
+    // Supabase sends OAuth results to the Site URL root when the redirect isn't allow-listed
+    // (or on errors). Forward a code to the callback and an error to the login page.
+    const { pathname, searchParams } = request.nextUrl;
+    if (pathname === "/" && (searchParams.has("code") || searchParams.has("error"))) {
+        const url = request.nextUrl.clone();
+        if (searchParams.has("code")) {
+            url.pathname = "/auth/callback";
+        } else {
+            url.pathname = "/login";
+            url.search = "";
+            url.searchParams.set("error", searchParams.get("error_code") ?? searchParams.get("error") ?? "auth");
+        }
+        return NextResponse.redirect(url);
+    }
+
     let response = NextResponse.next({
         request: {
             headers: request.headers,
