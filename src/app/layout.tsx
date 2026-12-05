@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bodoni_Moda, Jost } from "next/font/google";
 import "./globals.css";
 import clsx from "clsx";
+import { SITE_URL } from "@/lib/site-url";
 
 const bodoni = Bodoni_Moda({
   subsets: ["latin"],
@@ -28,6 +29,10 @@ export const metadata: Metadata = {
     ],
     apple: "/apple-touch-icon.png",
   },
+  // Without metadataBase, Next.js cannot resolve the relative OG image on
+  // /rsvp/[code] into an absolute URL, so a shared invite link shows up in
+  // WhatsApp with no preview image.
+  metadataBase: new URL(SITE_URL),
 };
 
 export const viewport: Viewport = {
