@@ -18,8 +18,8 @@ const jost = Jost({
 });
 
 export const metadata: Metadata = {
-  title: "the.syinfinity — Rancang Kahwin & Emcee",
-  description: "Apps perancang perkahwinan yang minimalis, teratur, dan memudahkan.",
+  title: "the.syinfinity · Rancang Kahwin & Emcee",
+  description: "Rancang majlis kahwin anda di satu tempat: senarai semak, bajet, senarai tetamu dan kad jemputan online dengan RSVP. Servis emcee majlis di Johor dan Selangor.",
   manifest: "/manifest.json",
   icons: {
     icon: [

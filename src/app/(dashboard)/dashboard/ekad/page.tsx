@@ -217,7 +217,7 @@ export default function EkadPage() {
               </div>
               {!settings.rsvp_enabled && (
                 <div role="status" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, background: "#FBEAEC", border: "1px solid rgba(168,86,108,0.3)", color: "#8A3F52", borderRadius: 10, padding: "10px 12px", fontSize: 12.5, margin: "4px 0 8px" }}>
-                  <span>{L("Kad masih ditutup — tetamu akan nampak “Kad tidak aktif”.", "The card is closed — guests will see “Card inactive”.")}</span>
+                  <span>{L("Kad masih ditutup, jadi tetamu akan nampak “Kad tidak aktif”.", "The card is closed, so guests will see “Card inactive”.")}</span>
                   <button type="button" className="tap" disabled={update.isPending} onClick={() => update.mutate({ rsvp_enabled: true }, { onSuccess: () => toast({ title: L("Kad dibuka kepada tetamu", "Card is open to guests"), variant: "success" }), onError: (err) => toast({ title: L("Ralat", "Error"), description: err instanceof Error ? err.message : "", variant: "error" }) })} style={{ flexShrink: 0, minHeight: 32, padding: "0 12px", borderRadius: 999, border: "none", background: "#9C4D63", color: "#FDF5F2", fontWeight: 600, fontSize: 12, cursor: "pointer" }}>{L("Buka sekarang", "Open now")}</button>
                 </div>
               )}
