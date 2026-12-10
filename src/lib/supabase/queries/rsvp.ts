@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site-url";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { useWedding } from "@/components/providers/wedding-provider";
@@ -156,8 +157,7 @@ export function useUploadEkadCover() {
 // ── Link helpers ──────────────────────────────────────────────
 
 export function rsvpUrl(code: string, token?: string | null): string {
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
-  return `${origin}/rsvp/${code}${token ? `?g=${token}` : ""}`;
+  return `${SITE_URL}/rsvp/${code}${token ? `?g=${token}` : ""}`;
 }
 
 /** Malaysian number → wa.me format ("012-345 6789" → "60123456789"). Null if unusable. */
