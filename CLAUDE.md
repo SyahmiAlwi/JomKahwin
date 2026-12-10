@@ -15,7 +15,7 @@ Malay-language wedding planning web app: guests, budget, checklist, timetable, s
 | Data | Supabase (Postgres, Auth, Storage) via `@supabase/ssr` + `@supabase/supabase-js` |
 | Client data | TanStack React Query v5 |
 | Motion / icons | Framer Motion, Lucide |
-| PWA | `@ducanh2912/next-pwa` is a dependency; `next.config.mjs` does not wrap it yet — PWA may be inactive until configured |
+| PWA | Hand-written service worker `public/sw.js` (registered in production by `sw-register.tsx`), `public/manifest.json`, `public/offline.html`. Bump `VERSION` in `sw.js` to drop old caches |
 
 ## Local development
 

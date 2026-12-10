@@ -14,7 +14,7 @@ Aplikasi perancang perkahwinan yang minimalis, teratur, dan memudahkan — dibin
 | Data Fetching | TanStack React Query v5 |
 | Animations | Framer Motion |
 | Icons | Lucide React |
-| PWA | @ducanh2912/next-pwa |
+| PWA | Custom service worker (`public/sw.js`) |
 
 ## Setup
 

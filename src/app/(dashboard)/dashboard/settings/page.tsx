@@ -15,6 +15,7 @@ import { Bell, Lock, Globe, LogOut, ChevronRight, Copy, Check, RefreshCw, UserPl
 import { ProfilePanel } from "@/components/features/profile-panel";
 import { useToast } from "@/components/ui/use-toast";
 import { useUser } from "@/components/providers/user-provider";
+import { clearPageCache } from "@/components/providers/sw-register";
 import { useWedding } from "@/components/providers/wedding-provider";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n/language-context";
@@ -291,6 +292,7 @@ export default function SettingsPage() {
         setSigningOut(true);
         try {
             await supabase.auth.signOut();
+            await clearPageCache().catch(() => {});
             router.push("/login");
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : t("common.tryAgain");
