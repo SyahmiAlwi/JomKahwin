@@ -28,6 +28,13 @@ interface OnboardingContextType {
   skipOnboarding: () => void;
 }
 
+/** Screens 3 and 5 are built from the chosen goal, so they are passed over when it was skipped. */
+function stepFrom(state: OnboardingState, direction: 1 | -1) {
+  let screen = state.currentScreen + direction;
+  while (!state.goal && (screen === 3 || screen === 5)) screen += direction;
+  return Math.max(1, Math.min(10, screen));
+}
+
 const OnboardingContext = createContext<OnboardingContextType | undefined>(undefined);
 
 export function OnboardingProvider({ children }: { children: ReactNode }) {
@@ -63,11 +70,11 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const nextScreen = useCallback(() => {
-    setState((prev) => ({ ...prev, currentScreen: Math.min(10, prev.currentScreen + 1) }));
+    setState((prev) => ({ ...prev, currentScreen: stepFrom(prev, 1) }));
   }, []);
 
   const prevScreen = useCallback(() => {
-    setState((prev) => ({ ...prev, currentScreen: Math.max(1, prev.currentScreen - 1) }));
+    setState((prev) => ({ ...prev, currentScreen: stepFrom(prev, -1) }));
   }, []);
 
   const completeOnboarding = useCallback(() => {
