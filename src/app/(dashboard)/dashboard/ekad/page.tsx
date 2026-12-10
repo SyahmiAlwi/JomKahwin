@@ -31,7 +31,7 @@ const toDraft = (s: RsvpSettings): Draft => {
     brideShort: st.brideShort ?? a ?? "", groomShort: st.groomShort ?? b ?? "",
     brideFull: s.ekad_bride ?? "", groomFull: s.ekad_groom ?? "", hosts: s.ekad_parents ?? "", greeting: s.ekad_greeting ?? "",
     title: s.rsvp_title ?? "Walimatul Urus", date: s.rsvp_date ?? "", time: s.rsvp_time ?? "", venue: s.rsvp_venue ?? "", mapUrl: s.rsvp_map_url ?? "",
-    deadline: s.rsvp_deadline ?? "", note: s.rsvp_note ?? "", schedule: s.ekad_schedule ?? [], contacts: s.ekad_contacts ?? [], showWishes: s.ekad_show_wishes ?? true,
+    deadline: s.rsvp_deadline ?? "", note: s.rsvp_note ?? "", schedule: s.ekad_schedule ?? [], contacts: s.ekad_contacts ?? [], showWishes: s.ekad_show_wishes ?? false,
   };
 };
 const txt = (v: string) => (v.trim() ? v.trim() : null);

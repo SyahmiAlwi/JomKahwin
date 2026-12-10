@@ -62,14 +62,18 @@ export function RsvpForm({
         <p className="mt-2 text-sm" style={{ color: T.muted }}>
           {yes ? `Kehadiran ${pax} orang telah direkodkan. Jumpa di majlis nanti.` : "Doa dan ucapan anda amat dihargai."}
         </p>
-        <button
-          type="button"
-          className="mt-4 rounded-lg px-4 py-2 text-[13px] font-semibold cursor-pointer"
-          style={{ border: `1px solid ${T.line}`, color: T.primary, background: "transparent" }}
-          onClick={() => setDone(null)}
-        >
-          Tukar jawapan
-        </button>
+        {guest ? (
+          <button
+            type="button"
+            className="mt-4 rounded-lg px-4 py-2 text-[13px] font-semibold cursor-pointer"
+            style={{ border: `1px solid ${T.line}`, color: T.primary, background: "transparent" }}
+            onClick={() => setDone(null)}
+          >
+            Tukar jawapan
+          </button>
+        ) : (
+          <p className="mt-3 text-[12px]" style={{ color: T.muted }}>Nak tukar jawapan? Sila hubungi tuan rumah.</p>
+        )}
       </div>
     );
   }
@@ -166,6 +170,7 @@ export function RsvpForm({
       <label>
         <span className={label} style={{ color: T.muted }}>Ucapan / doa (pilihan)</span>
         <textarea className="jk-input" style={input} rows={3} maxLength={500} placeholder="Selamat pengantin baru!" value={message} onChange={(e) => setMessage(e.target.value)} />
+        <span className="mt-1 block text-[11px]" style={{ color: T.muted }}>Nama dan ucapan anda mungkin dipaparkan pada kad jemputan.</span>
       </label>
 
       {error && <p role="alert" className="text-[13px]" style={{ color: T.decline }}>{error}</p>}
