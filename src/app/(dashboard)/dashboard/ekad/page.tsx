@@ -1,5 +1,6 @@
 "use client";
 
+import { shortName, withDefaultNames } from "@/lib/ekad/default-names";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useToast } from "@/components/ui/use-toast";
@@ -8,7 +9,7 @@ import { Switch } from "@/components/features/rsvp-share-dialog";
 import { useLanguage } from "@/lib/i18n/language-context";
 import { useEvents } from "@/lib/supabase/queries/events";
 import { useGuests } from "@/lib/supabase/queries/guests";
-import { useRsvpSettings, useUpdateRsvpSettings, useUploadEkadCover, rsvpUrl, type RsvpSettings, type RsvpInvite, type EkadScheduleItem, type EkadContact } from "@/lib/supabase/queries/rsvp";
+import { useRsvpSettings, useDefaultCoupleNames, useUpdateRsvpSettings, useUploadEkadCover, rsvpUrl, type RsvpSettings, type RsvpInvite, type EkadScheduleItem, type EkadContact } from "@/lib/supabase/queries/rsvp";
 import { INV_THEMES, INV_ORDER, invTheme, NAME_FONTS, BODY_FONTS, invFontStyle, invFontClass, InvCover } from "@/components/features/invitation-art";
 import { InvitationView, INV_FONTS_HREF, fmtHari, fmtTarikhLong, type InvStyle, type Th } from "@/components/features/invitation-view";
 import { chipBtn, fmtTime } from "@/lib/tentatif";
@@ -28,7 +29,7 @@ const toDraft = (s: RsvpSettings): Draft => {
   return {
     design: [st.design, s.ekad_theme].find((k) => k && (INV_THEMES as Record<string, unknown>)[k]) ?? "blush",
     nameFont: st.nameFont ?? "asal", bodyFont: st.bodyFont ?? "asal", slots: st.slots ?? "",
-    brideShort: st.brideShort ?? a ?? "", groomShort: st.groomShort ?? b ?? "",
+    brideShort: st.brideShort ?? (a || shortName(s.ekad_bride)), groomShort: st.groomShort ?? (b || shortName(s.ekad_groom)),
     brideFull: s.ekad_bride ?? "", groomFull: s.ekad_groom ?? "", hosts: s.ekad_parents ?? "", greeting: s.ekad_greeting ?? "",
     title: s.rsvp_title ?? "Walimatul Urus", date: s.rsvp_date ?? "", time: s.rsvp_time ?? "", venue: s.rsvp_venue ?? "", mapUrl: s.rsvp_map_url ?? "",
     deadline: s.rsvp_deadline ?? "", note: s.rsvp_note ?? "", schedule: s.ekad_schedule ?? [], contacts: s.ekad_contacts ?? [], showWishes: s.ekad_show_wishes ?? false,
@@ -43,6 +44,7 @@ export default function EkadPage() {
   const en = lang === "en";
   const L = (ms: string, e: string) => (en ? e : ms);
   const { data: settings, isLoading, error } = useRsvpSettings();
+  const { data: names, isLoading: namesLoading } = useDefaultCoupleNames();
   const { data: rawEvents = [] } = useEvents();
   const { data: guests = [] } = useGuests();
   const update = useUpdateRsvpSettings();
@@ -52,7 +54,7 @@ export default function EkadPage() {
   const [preview, setPreview] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  if (isLoading) return <Skeleton rows={6} />;
+  if (isLoading || namesLoading) return <Skeleton rows={6} />;
   if (error || !settings) {
     return (
       <Page>
@@ -62,8 +64,11 @@ export default function EkadPage() {
     );
   }
 
-  const d = edits ?? toDraft(settings);
-  const dirty = edits !== null;
+  const filled = names ? withDefaultNames(settings, names) : settings;
+  const prefilled = filled !== settings;
+  const d = edits ?? toDraft(filled);
+  // Prefilled names count as unsaved, so the save button shows without any typing.
+  const dirty = edits !== null || prefilled;
   const patch = (p: Partial<Draft>) => setEdits({ ...d, ...p });
   const th = invTheme(d.design) as Th;
   const events = [...rawEvents].sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
@@ -246,6 +251,11 @@ export default function EkadPage() {
 
         <SecHead title={L("Butiran kad", "Card details")} />
         <Card style={{ padding: 16, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+          {prefilled && (
+            <p style={{ fontSize: 12.5, color: "#6F8A6C", margin: "0 0 8px", gridColumn: "1 / -1" }}>
+              {L("Nama diisi dari profil anda dan pasangan. Ubah kalau perlu, kemudian simpan.", "Names come from your and your partner's profiles. Change them if needed, then save.")}
+            </p>
+          )}
           {field(L("Nama pendek pengantin perempuan", "Bride's short name"), "brideShort", { placeholder: "Aisyah" })}
           {field(L("Nama pendek pengantin lelaki", "Groom's short name"), "groomShort", { placeholder: "Ali" })}
           {field(L("Nama penuh pengantin perempuan", "Bride's full name"), "brideFull", { placeholder: "Nur Aisyah binti Hassan" })}

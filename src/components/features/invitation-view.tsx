@@ -1,5 +1,6 @@
 "use client";
 
+import { shortName } from "@/lib/ekad/default-names";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { RsvpInvite } from "@/lib/supabase/queries/rsvp";
@@ -35,8 +36,7 @@ export const invChip = (th: Th, on: boolean): React.CSSProperties => ({
 /** Splits "Aisyah & Ali" into the two short names the artifact shows. */
 export function coupleNames(invite: Pick<RsvpInvite, "host" | "bride" | "groom">, style: InvStyle | null) {
   const [a, b] = (invite.host ?? "").split(/\s*&\s*/);
-  const short = (full: string | null) => (full ?? "").split(/\s+(binti|bin|bte|bt)\s+/i)[0].split(/\s+/).slice(-1)[0] || "";
-  return { bride: style?.brideShort || a || short(invite.bride) || "Pengantin", groom: style?.groomShort || b || short(invite.groom) || "Pasangan" };
+  return { bride: style?.brideShort || a || shortName(invite.bride) || "Pengantin", groom: style?.groomShort || b || shortName(invite.groom) || "Pasangan" };
 }
 
 function useCountdown(iso: string | null) {

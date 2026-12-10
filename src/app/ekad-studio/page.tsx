@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchDefaultNames, withDefaultNames } from "@/lib/ekad/default-names";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient as createJsClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -103,12 +104,13 @@ export default function EkadStudioPage() {
         if (!wedding) throw new Error("Tiada perkahwinan dijumpai");
         const { data, error: sErr2 } = await client.from("weddings").select(RSVP_COLUMNS).eq("id", wedding.id).single();
         if (sErr2) throw sErr2;
-        if (cancelled) return;
         const s = { ...(data as unknown as RsvpSettings), ekad_style: (data as unknown as RsvpSettings).ekad_style ?? {} };
+        const names = await fetchDefaultNames(client, wedding.id as string).catch(() => ({ bride: "", groom: "" }));
+        if (cancelled) return;
         setSb(client);
         setWeddingId(wedding.id as string);
         setSaved(s);
-        setDraft(s);
+        setDraft(withDefaultNames(s, names));
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e));
       }

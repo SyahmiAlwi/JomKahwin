@@ -1,4 +1,6 @@
 import { SITE_URL } from "@/lib/site-url";
+import { fetchDefaultNames } from "@/lib/ekad/default-names";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { useWedding } from "@/components/providers/wedding-provider";
@@ -84,6 +86,16 @@ export function useRsvpSettings() {
       if (error) throw error;
       return data as RsvpSettings;
     },
+  });
+}
+
+/** The user's and partner's names, used to prefill a card that has none yet. */
+export function useDefaultCoupleNames() {
+  const { weddingId } = useWedding();
+  return useQuery({
+    queryKey: ["ekad-default-names", weddingId],
+    enabled: !!weddingId,
+    queryFn: () => fetchDefaultNames(createClient() as unknown as SupabaseClient, weddingId!),
   });
 }
 
