@@ -197,6 +197,9 @@ BEGIN
     RAISE EXCEPTION 'Sila log masuk dahulu.';
   END IF;
 
+  -- One attempt at a time per user, so parallel requests can't all pass the count.
+  PERFORM pg_advisory_xact_lock(hashtext(v_uid::text));
+
   SELECT count(*) INTO v_failed
   FROM   invite_code_attempts
   WHERE  user_id = v_uid
@@ -237,8 +240,9 @@ BEGIN
   -- Counted before the result is revealed, so a sweep burns its own allowance.
   PERFORM _note_invite_attempt(v_id IS NOT NULL);
 
+  -- Return, don't RAISE: an exception would roll back the attempt just recorded.
   IF v_id IS NULL THEN
-    RAISE EXCEPTION 'Kod jemputan tidak sah.';
+    RETURN jsonb_build_object('error', 'invalid_code');
   END IF;
   IF EXISTS (SELECT 1 FROM wedding_members WHERE wedding_id = v_id AND user_id = auth.uid()) THEN
     RAISE EXCEPTION 'Anda sudah menjadi ahli perkahwinan ini.';
@@ -275,8 +279,9 @@ BEGIN
 
   PERFORM _note_invite_attempt(v_wedding_id IS NOT NULL);
 
+  -- Return, don't RAISE: an exception would roll back the attempt just recorded.
   IF v_wedding_id IS NULL THEN
-    RAISE EXCEPTION 'Kod jemputan tidak sah.';
+    RETURN 'invalid_code';
   END IF;
 
   IF EXISTS (SELECT 1 FROM wedding_members WHERE wedding_id = v_wedding_id AND user_id = auth.uid()) THEN

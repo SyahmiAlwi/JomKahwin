@@ -235,6 +235,8 @@ export default function SettingsPage() {
         try {
             const preview = await supabase.rpc("preview_wedding_by_code", { code });
             if (preview.error) throw preview.error;
+            // A wrong code comes back as data, so the database can count the attempt.
+            if ((preview.data as { error?: string }).error) throw new Error(t("settings.joinFailInvalid"));
             const summary = await supabase.rpc("get_my_merge_summary");
             if (summary.error) throw summary.error;
             const s = summary.data as { can_merge: boolean; counts: MergeCounts };
@@ -256,8 +258,9 @@ export default function SettingsPage() {
     const sendJoinRequest = async (code: string, plan: MergePlan) => {
         setJoining(true);
         try {
-            const { error } = await supabase.rpc("join_wedding_by_code", { code, p_merge_plan: plan });
+            const { data, error } = await supabase.rpc("join_wedding_by_code", { code, p_merge_plan: plan });
             if (error) throw error;
+            if (data === "invalid_code") throw new Error(t("settings.joinFailInvalid"));
             toast({ title: t("settings.joinRequestSent"), description: t("settings.joinRequestSentBody"), variant: "default" });
             setJoinCode("");
             setMergeDialog(null);
