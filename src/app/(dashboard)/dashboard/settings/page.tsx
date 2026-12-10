@@ -15,6 +15,7 @@ import { Bell, Lock, Globe, LogOut, ChevronRight, Copy, Check, RefreshCw, UserPl
 import { ProfilePanel } from "@/components/features/profile-panel";
 import { useToast } from "@/components/ui/use-toast";
 import { useUser } from "@/components/providers/user-provider";
+import { clearPageCache } from "@/components/providers/sw-register";
 import { useWedding } from "@/components/providers/wedding-provider";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/i18n/language-context";
@@ -294,6 +295,7 @@ export default function SettingsPage() {
         setSigningOut(true);
         try {
             await supabase.auth.signOut();
+            await clearPageCache().catch(() => {});
             router.push("/login");
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : t("common.tryAgain");
@@ -469,7 +471,7 @@ export default function SettingsPage() {
                             <div style={{ width: 56, height: 56, borderRadius: 16, margin: "0 auto 12px", background: "linear-gradient(135deg, #DCE6D8, #9DB59A)", display: "flex", alignItems: "center", justifyContent: "center" }}><LinkIco size={28} /></div>
                             <div className="font-heading" style={{ fontSize: 20, fontWeight: 600, color: "#9C4D63", fontStyle: "italic" }}>{L("Jemput pasangan anda", "Invite your partner")}</div>
                             <div style={{ fontSize: 13, color: "#7A6168", marginTop: 6, lineHeight: 1.5 }}>
-                                {L("Kongsi semua data perkahwinan — bajet, tetamu, senarai semak — dan rancang bersama.", "Share all your wedding data — budget, guests, checklist — and plan together.")}
+                                {L("Kongsi semua data perkahwinan, iaitu bajet, tetamu dan senarai semak, dan rancang bersama.", "Share all your wedding data, including budget, guests and checklist, and plan together.")}
                             </div>
                             <div style={{ marginTop: 16 }}>
                                 <Btn kind="primary" full onClick={shareInvite} disabled={!inviteCode}>{L("Hantar Jemputan", "Send Invitation")}</Btn>

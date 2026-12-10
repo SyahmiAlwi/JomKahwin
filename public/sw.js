@@ -1,9 +1,11 @@
 /* JomKahwin! service worker: installable PWA + offline shell.
  * - Pages: network first, cached copy when offline, then /offline.html.
- * - Static build assets and icons: cache first (they are content-hashed).
+ * - Build assets (/_next/static/): cache first, their names are content-hashed.
+ * - Icons, images and fonts: cached copy first, refreshed in the background.
+ * - Page cache is cleared on sign out (see clearPageCache in sw-register.tsx).
  * - Supabase and other cross-origin requests are never touched.
  */
-const VERSION = "jk-v1";
+const VERSION = "jk-v2";
 const STATIC = `${VERSION}-static`;
 const PAGES = `${VERSION}-pages`;
 const OFFLINE = "/offline.html";
@@ -43,19 +45,22 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.startsWith("/_next/static/") || /\.(?:png|svg|ico|webp|jpg|jpeg|woff2?)$/.test(url.pathname)) {
-    event.respondWith(
-      caches.match(req).then(
-        (hit) =>
-          hit ||
-          fetch(req).then((res) => {
-            if (res.ok) {
-              const copy = res.clone();
-              caches.open(STATIC).then((c) => c.put(req, copy));
-            }
-            return res;
-          }),
-      ),
-    );
+  const hashed = url.pathname.startsWith("/_next/static/");
+  if (hashed || /\.(?:png|svg|ico|webp|jpg|jpeg|woff2?)$/.test(url.pathname)) {
+    const cached = caches.match(req);
+    // Hashed files never change, so a hit needs no request. Everything else keeps
+    // its name when replaced (e.g. a new logo), so fetch a fresh copy for next time.
+    const fresh = cached.then((hit) => {
+      if (hit && hashed) return hit;
+      return fetch(req).then(async (res) => {
+        if (res.ok) {
+          const cache = await caches.open(STATIC);
+          await cache.put(req, res.clone());
+        }
+        return res;
+      });
+    });
+    event.respondWith(cached.then((hit) => hit || fresh));
+    event.waitUntil(fresh.catch(() => {}));
   }
 });

@@ -429,5 +429,91 @@ export const BLOG_POSTS: Post[] = [
         }
       ]
     }
+  },
+  {
+    "slug": "soalan-tanya-vendor-sebelum-deposit",
+    "cat": "vendor",
+    "date": "2026-12-05",
+    "mins": 5,
+    "ms": {
+      "title": "8 soalan wajib tanya vendor sebelum bayar deposit",
+      "excerpt": "Deposit biasanya tidak boleh dikembalikan. Tanya lapan soalan ini dahulu, supaya anda tahu apa yang anda bayar sebelum wang keluar.",
+      "body": [
+        {
+          "p": "Deposit adalah titik tiada jalan balik. Selepas wang masuk, kuasa berunding anda hampir habis. Lima minit bertanya sebelum itu boleh menyelamatkan beberapa ribu ringgit kemudian."
+        },
+        {
+          "p": "Bawa senarai ini setiap kali anda jumpa atau WhatsApp vendor, sama ada dewan, katering, jurugambar, mak andam atau emcee."
+        },
+        {
+          "ol": [
+            "Apa yang termasuk dalam harga ini, dan apa yang dikira tambahan? Minta senarai bertulis, bukan jawapan lisan.",
+            "Deposit berapa, dan bolehkah dikembalikan jika majlis ditangguh? Minta jawapan dalam teks supaya ada rekod.",
+            "Baki perlu dijelaskan bila? Tarikh yang jelas, bukan \"dekat-dekat majlis\".",
+            "Berapa lama vendor berada di majlis, dan kadar lebih masa berapa sejam? Majlis bersanding biasa berjalan lima jam, banyak pakej hanya tiga jam.",
+            "Caj perjalanan ada atau tidak, dan berapa? Minta jumlah tetap untuk lokasi anda, bukan \"bergantung\".",
+            "Vendor ambil berapa majlis pada hari yang sama? Jika dua, tanya majlis anda sesi pagi atau petang.",
+            "Siapa yang betul-betul datang pada hari majlis? Nama orang, bukan nama syarikat. Ini penting untuk jurugambar dan emcee.",
+            "Jika vendor tidak dapat hadir, apa pelannya? Vendor yang serius ada orang ganti."
+          ]
+        },
+        {
+          "h": "Tiga tanda vendor yang patut anda elak"
+        },
+        {
+          "ul": [
+            "Enggan bagi apa-apa secara bertulis, dan minta anda percaya sahaja",
+            "Desak anda bayar deposit hari itu juga sebab \"tarikh nak kena orang lain\"",
+            "Tidak boleh tunjuk kerja penuh dari satu majlis, cuma potongan terbaik dari banyak majlis"
+          ]
+        },
+        {
+          "note": "Simpan semua resit, sebut harga dan tangkap skrin perbualan WhatsApp dalam satu fail. Jika timbul pertikaian, rekod bertulis itu satu-satunya perkara yang menolong anda."
+        },
+        {
+          "tip": "Tab Vendor & Bayaran dalam planner menyimpan deposit, baki dan tarikh perlu bayar untuk setiap vendor, jadi tiada bayaran yang tercicir."
+        }
+      ]
+    },
+    "en": {
+      "title": "8 questions to ask a vendor before you pay the deposit",
+      "excerpt": "Deposits are usually non-refundable. Ask these eight questions first, so you know what you are paying for before the money leaves.",
+      "body": [
+        {
+          "p": "The deposit is the point of no return. Once the money is in, most of your negotiating power is gone. Five minutes of questions before that can save you thousands later."
+        },
+        {
+          "p": "Take this list to every vendor meeting or WhatsApp chat, whether it is the hall, caterer, photographer, makeup artist or emcee."
+        },
+        {
+          "ol": [
+            "What is included in this price, and what counts as an add-on? Ask for it in writing, not as a verbal answer.",
+            "How much is the deposit, and is it refundable if the event is postponed? Get the answer in text so there is a record.",
+            "When is the balance due? A clear date, not \"closer to the day\".",
+            "How many hours is the vendor on site, and what is the overtime rate per hour? A typical reception runs five hours, while many packages cover only three.",
+            "Is there a travel charge, and how much? Ask for a fixed amount for your location, not \"it depends\".",
+            "How many events does the vendor take on the same day? If two, ask whether yours is the morning or afternoon slot.",
+            "Who actually turns up on the day? A person's name, not the company name. This matters most for photographers and emcees.",
+            "If the vendor cannot make it, what is the backup plan? Serious vendors have a stand-in."
+          ]
+        },
+        {
+          "h": "Three signs you should walk away"
+        },
+        {
+          "ul": [
+            "Refuses to put anything in writing and asks you to just trust them",
+            "Pushes you to pay the deposit today because \"someone else wants the date\"",
+            "Cannot show one full event, only the best clips from many different ones"
+          ]
+        },
+        {
+          "note": "Keep every receipt, quote and WhatsApp screenshot in one file. If a dispute comes up, that written record is the only thing that helps you."
+        },
+        {
+          "tip": "The Vendors & Payments tab in the planner stores each vendor's deposit, balance and due date, so no payment slips through."
+        }
+      ]
+    }
   }
 ];

@@ -120,7 +120,7 @@ export const CHECKLIST_TEMPLATE_EN: TemplateItem[] = [
     // ── 2 weeks before ─────────────────────────────────────────
     { title: "Make sure all marriage-related documents are 100% done", phase: "2 minggu sebelum", sort_order: 101, is_important: false },
     { title: "Final spa and body treatment", phase: "2 minggu sebelum", sort_order: 102, is_important: false },
-    { title: "Review the whole checklist — everything booked/bought/rented", phase: "2 minggu sebelum", sort_order: 103, is_important: false },
+    { title: "Review the whole checklist: everything booked, bought or rented", phase: "2 minggu sebelum", sort_order: 103, is_important: false },
     { title: "Confirm the final guest count with the caterer", phase: "2 minggu sebelum", sort_order: 104, is_important: false },
     { title: "Send the playlist to the PA system/DJ", phase: "2 minggu sebelum", sort_order: 105, is_important: false },
     { title: "Wear in the wedding shoes (to avoid shoe bites)", phase: "2 minggu sebelum", sort_order: 106, is_important: false },
@@ -168,5 +168,5 @@ export const CHECKLIST_TEMPLATE_EN: TemplateItem[] = [
     { title: "Light breakfast to line your stomach", phase: "Hari Majlis", sort_order: 140, is_important: false },
     { title: "Bring important nikah documents (folder), rings, bangle, ID & mas kahwin to the nikah venue", phase: "Hari Majlis", sort_order: 141, is_important: false },
     { title: "Take medication before getting ready (if needed)", phase: "Hari Majlis", sort_order: 142, is_important: false },
-    { title: "Say selawat and bismillah. Good luck — may your marriage be a path to jannah.", phase: "Hari Majlis", sort_order: 143, is_important: false },
+    { title: "Say selawat and bismillah. Good luck, and may your marriage be a path to jannah.", phase: "Hari Majlis", sort_order: 143, is_important: false },
 ];

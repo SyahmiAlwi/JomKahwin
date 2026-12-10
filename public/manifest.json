@@ -1,18 +1,20 @@
 {
     "id": "/",
-    "name": "the.syinfinity — Rancang Kahwin & Emcee",
+    "name": "the.syinfinity · Rancang Kahwin & Emcee",
     "short_name": "the.syinfinity",
-    "description": "Rancang Hari Bahagiamu Dengan Tenang",
+    "description": "Rancang hari bahagia anda dengan tenang.",
     "lang": "ms",
     "start_url": "/dashboard",
     "scope": "/",
     "display": "standalone",
     "orientation": "portrait",
     "background_color": "#FDF5F2",
-    "theme_color": "#9C4D63",
+    "theme_color": "#FDF5F2",
     "icons": [
         { "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-        { "src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+        { "src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "/maskable-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+        { "src": "/maskable-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
     ],
     "shortcuts": [
         { "name": "Tetamu", "url": "/dashboard/guests" },
