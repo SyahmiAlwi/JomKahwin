@@ -35,6 +35,10 @@ const toDraft = (s: RsvpSettings): Draft => {
     deadline: s.rsvp_deadline ?? "", note: s.rsvp_note ?? "", schedule: s.ekad_schedule ?? [], contacts: s.ekad_contacts ?? [], showWishes: s.ekad_show_wishes ?? false,
   };
 };
+// Inputs sit at the bottom of their cell, so they line up even when one label wraps to two lines.
+const cell: React.CSSProperties = { display: "flex", flexDirection: "column", justifyContent: "flex-end", minWidth: 0 };
+// One height for text, date and select boxes.
+const control: React.CSSProperties = { ...inputSty, height: 46, minWidth: 0 };
 const txt = (v: string) => (v.trim() ? v.trim() : null);
 const lbl: React.CSSProperties = { fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase", color: "#6F8A6C", fontWeight: 600, marginBottom: 4 };
 
@@ -162,9 +166,9 @@ export default function EkadPage() {
     </div>
   );
   const field = (label: string, k: keyof Draft, props: React.InputHTMLAttributes<HTMLInputElement> = {}, full = false) => (
-    <label style={full ? { gridColumn: "1 / -1" } : undefined}>
+    <label style={full ? { ...cell, gridColumn: "1 / -1" } : cell}>
       <div style={lbl}>{label}</div>
-      <input value={d[k] as string} onChange={(e) => patch({ [k]: e.target.value } as Partial<Draft>)} style={inputSty} {...props} />
+      <input value={d[k] as string} onChange={(e) => patch({ [k]: e.target.value } as Partial<Draft>)} style={props.type === "date" ? { ...control, appearance: "none", WebkitAppearance: "none" } : control} {...props} />
     </label>
   );
 
@@ -262,9 +266,9 @@ export default function EkadPage() {
           {field(L("Nama penuh pengantin lelaki", "Groom's full name"), "groomFull", { placeholder: "Muhammad Ali bin Ahmad" })}
           {field(L("Tuan rumah (ibu bapa)", "Hosts (parents)"), "hosts", { placeholder: "Encik Hassan & Puan Aminah" })}
           {events.length > 0 && (
-            <label>
+            <label style={cell}>
               <div style={lbl}>{L("Majlis pada kad", "Event on the card")}</div>
-              <select value={events.find((e) => e.date?.slice(0, 10) === d.date && e.name === d.title)?.id ?? ""} onChange={(e) => pickEvent(e.target.value)} style={inputSty}>
+              <select value={events.find((e) => e.date?.slice(0, 10) === d.date && e.name === d.title)?.id ?? ""} onChange={(e) => pickEvent(e.target.value)} style={control}>
                 <option value="">{L("Pilih dari Majlis…", "Pick from Events…")}</option>
                 {events.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
               </select>

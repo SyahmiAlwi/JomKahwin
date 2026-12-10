@@ -213,7 +213,7 @@ export function InvitationView({ invite, code, token, design, style, onClose, de
 
             <div style={{ padding: "18px 24px 22px", fontSize: 11, color: th.muted, display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
               <LogoMark size={34} color={th.accent} dot={th.soft} />
-              <div>{L("Kad jemputan digital oleh", "Digital invitation by")} <span style={{ color: th.accent, fontWeight: 600 }}>the.syinfinity</span> · Emcee</div>
+              <div>{L("Kad jemputan digital oleh", "Digital invitation by")} <span style={{ color: th.accent, fontWeight: 600 }}>the.syinfinity</span></div>
             </div>
           </div>
         </div>
