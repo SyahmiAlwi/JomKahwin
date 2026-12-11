@@ -56,6 +56,11 @@ export async function middleware(request: NextRequest) {
         return NextResponse.redirect(new URL("/login", request.url));
     }
 
+    // "/" is the public landing page; signed-in users go straight to their planner.
+    if (request.nextUrl.pathname === "/" && user) {
+        return NextResponse.redirect(new URL("/dashboard", request.url));
+    }
+
     if (request.nextUrl.pathname.startsWith("/login") && user) {
         return NextResponse.redirect(new URL("/dashboard", request.url));
     }
@@ -65,6 +70,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
     matcher: [
-        "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+        "/((?!_next/static|_next/image|favicon.ico|kit/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
     ],
 };
