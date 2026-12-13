@@ -17,6 +17,21 @@ export async function middleware(request: NextRequest) {
         return NextResponse.redirect(url);
     }
 
+    // Demo mode: /dashboard?demo=1 sets a session cookie that lets the dashboard open on sample
+    // data (src/lib/demo). Signing in, or the login page, always ends it.
+    if (pathname.startsWith("/login") || pathname.startsWith("/auth")) {
+        if (request.cookies.get("sy_demo")) {
+            const res = NextResponse.next();
+            res.cookies.delete("sy_demo");
+            return res;
+        }
+    }
+    if (pathname.startsWith("/dashboard") && (searchParams.get("demo") === "1" || request.cookies.get("sy_demo")?.value === "1")) {
+        const res = NextResponse.next();
+        if (searchParams.get("demo") === "1") res.cookies.set("sy_demo", "1", { path: "/", sameSite: "lax" });
+        return res;
+    }
+
     let response = NextResponse.next({
         request: {
             headers: request.headers,

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { CalendarHeart, Check, ListChecks, Mail, MessageCircle, Scale, Users, Wallet } from "lucide-react";
+import { CalendarHeart, Check, ExternalLink, ListChecks, Mail, MessageCircle, Scale, Users, Wallet } from "lucide-react";
 import { InvCover, invTheme } from "@/components/features/invitation-art";
 
 /* "Semua alat": pick a tool on the left, its screen plays on the right. Each screen is a small working sample. */
@@ -161,12 +161,12 @@ function DayScreen() {
 }
 
 const TOOLS = [
-  { id: "semak", name: "Senarai semak", line: "Tugasan ikut fasa, termasuk dokumen nikah", Icon: ListChecks, Screen: ChecklistScreen },
-  { id: "bajet", name: "Bajet & vendor", line: "Deposit, baki dan tarikh perlu bayar", Icon: Wallet, Screen: BudgetScreen },
-  { id: "tetamu", name: "Tetamu & RSVP", line: "Jawapan tetamu terus masuk ke senarai", Icon: Users, Screen: GuestsScreen },
-  { id: "kad", name: "Kad jemputan", line: "Lapan rekaan, satu pautan", Icon: Mail, Screen: InviteScreen },
-  { id: "pakej", name: "Banding pakej", line: "Pakej vendor sebelah-menyebelah", Icon: Scale, Screen: PackagesScreen },
-  { id: "hari", name: "Hari majlis", line: "Atur cara, tugas dan lagu", Icon: CalendarHeart, Screen: DayScreen },
+  { id: "semak", route: "/dashboard/checklist", name: "Senarai semak", line: "Tugasan ikut fasa, termasuk dokumen nikah", Icon: ListChecks, Screen: ChecklistScreen },
+  { id: "bajet", route: "/dashboard/budget", name: "Bajet & vendor", line: "Deposit, baki dan tarikh perlu bayar", Icon: Wallet, Screen: BudgetScreen },
+  { id: "tetamu", route: "/dashboard/guests", name: "Tetamu & RSVP", line: "Jawapan tetamu terus masuk ke senarai", Icon: Users, Screen: GuestsScreen },
+  { id: "kad", route: "/dashboard/ekad", name: "Kad jemputan", line: "Lapan rekaan, satu pautan", Icon: Mail, Screen: InviteScreen },
+  { id: "pakej", route: "/dashboard/pakej", name: "Banding pakej", line: "Pakej vendor sebelah-menyebelah", Icon: Scale, Screen: PackagesScreen },
+  { id: "hari", route: "/dashboard/hari-majlis", name: "Hari majlis", line: "Atur cara, tugas dan lagu", Icon: CalendarHeart, Screen: DayScreen },
 ] as const;
 
 export function ToolShowcase() {
@@ -225,6 +225,9 @@ export function ToolShowcase() {
           </motion.div>
         </AnimatePresence>
       </motion.div>
+      <a className="lx-link lx-tools__real" href={`${tool.route}?demo=1`} target="_blank" rel="noopener">
+        Buka {tool.name} dalam app sebenar<ExternalLink size={15} aria-hidden="true" />
+      </a>
       </div>
     </div>
   );

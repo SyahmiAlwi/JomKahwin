@@ -6,7 +6,7 @@ import { MotionConfig, motion, useInView } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { LogoMark } from "@/components/ui/logo-mark";
 import { Bouquet, Petals } from "./decor";
-import { DeviceStage } from "./devices";
+import { LiveStage } from "./live";
 import { ToolShowcase } from "./tools";
 import { Together } from "./together";
 import { TryIt } from "./try";
@@ -121,7 +121,7 @@ export function Landing() {
               </motion.p>
             </div>
             <div className="lx-hero__stage">
-              <DeviceStage />
+              <LiveStage />
             </div>
           </section>
 

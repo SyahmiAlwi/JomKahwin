@@ -29,14 +29,14 @@ const csp = [
     "font-src 'self' https://fonts.gstatic.com data:",
     `img-src 'self' data: blob: ${imageHosts.map((h) => `https://${h}`).join(" ")}`,
     `connect-src 'self'${supabaseHost ? ` https://${supabaseHost} wss://${supabaseHost}` : ""}`,
-    "frame-ancestors 'none'",
+    "frame-ancestors 'self'",
     "base-uri 'self'",
     "form-action 'self'",
     "object-src 'none'",
 ].join("; ");
 
 const securityHeaders = [
-    { key: "X-Frame-Options", value: "DENY" },
+    { key: "X-Frame-Options", value: "SAMEORIGIN" },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     {

@@ -8,6 +8,8 @@ import { PageTransition } from "@/components/ui/page-transition";
 import { WeddingProvider } from "@/components/providers/wedding-provider";
 import { useUser } from "@/components/providers/user-provider";
 import { useCoupleNames } from "@/lib/supabase/queries/rsvp";
+import { isDemo } from "@/lib/demo/client";
+import { DemoBanner } from "@/components/demo-banner";
 
 function Shell({ children }: { children: React.ReactNode }) {
     const { user } = useUser();
@@ -25,6 +27,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                     className="pb-[calc(88px+env(safe-area-inset-bottom,0px))] lg:pb-6"
                     style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
                 >
+                    <DemoBanner />
                     <GroupTabs />
                     <PageTransition>{children}</PageTransition>
                 </main>
@@ -40,7 +43,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
     useEffect(() => {
         setMounted(true);
-        if (!localStorage.getItem("onboarding_completed")) router.push("/onboarding");
+        if (!isDemo() && !localStorage.getItem("onboarding_completed")) router.push("/onboarding");
     }, [router]);
 
     if (!mounted) return null;

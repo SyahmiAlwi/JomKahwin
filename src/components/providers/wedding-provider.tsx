@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, useCallback } from "rea
 import { createClient } from "@/lib/supabase/client";
 import { useUser } from "@/components/providers/user-provider";
 import { applyTrial } from "@/lib/trial";
+import { isDemo } from "@/lib/demo/client";
 import { INV_ORDER } from "@/components/features/invitation-art";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -62,7 +63,7 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
       setOwnerId((wedding.owner_id as string) ?? null);
 
       // A planner tried on the landing page before sign-up: copy it in once (src/lib/trial.ts).
-      void applyTrial(supabase as unknown as SupabaseClient, wedding.id as string, wedding.owner_id === user.id, INV_ORDER).catch(() => {});
+      if (!isDemo()) void applyTrial(supabase as unknown as SupabaseClient, wedding.id as string, wedding.owner_id === user.id, INV_ORDER).catch(() => {});
 
       // Fetch members with user metadata
       const { data: memberRows, error: memberErr } = await supabase.rpc(

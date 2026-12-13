@@ -425,9 +425,34 @@
 .lx-music.is-playing .lx-music__bars i:nth-child(3) { animation-delay: -0.6s; }
 @keyframes lx-eq { from { height: 4px; } to { height: 14px; } }
 
+/* ── Live devices (the real app in demo mode) ──────── */
+.lx-live { position: relative; }
+.lx-live__open {
+  position: absolute; left: 38%; top: 46%; translate: -50% -50%; z-index: 3;
+  display: inline-flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 24px 0 10px; border: 0; border-radius: 999px; white-space: nowrap;
+  background: var(--ink); color: var(--cream); font-size: 15px; font-weight: 600; cursor: pointer;
+  box-shadow: 0 18px 40px -16px rgba(46, 31, 36, 0.7); transition: transform 0.25s var(--ease), background-color 0.25s;
+}
+.lx .lx-live__open { color: var(--cream); }
+.lx-live__open:hover { transform: translateY(-2px) scale(1.02); background: var(--rose-deep); }
+.lx-live__play { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--rose); padding-left: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .lx-live__play { animation: lx-pulse 2.4s ease-out infinite; }
+}
+@keyframes lx-pulse { 0% { box-shadow: 0 0 0 0 rgba(201, 169, 97, 0.55); } 70% { box-shadow: 0 0 0 14px rgba(201, 169, 97, 0); } 100% { box-shadow: 0 0 0 0 rgba(201, 169, 97, 0); } }
+.lx-laptop__screen--live, .lx-phone__screen--live { background: var(--paper); }
+.lx-frame { position: relative; width: 100%; overflow: hidden; }
+.lx-frame iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: var(--cream); }
+.lx-laptop__screen--live .lx-frame { aspect-ratio: auto !important; height: 100%; }
+.lx-phone__screen--live .lx-frame { aspect-ratio: auto !important; height: 100%; }
+.lx-live__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 14px; font-size: 14px; color: var(--ink-2); }
+.lx-live__bar a { display: inline-flex; align-items: center; gap: 6px; color: var(--rose); font-weight: 600; }
+.lx-tools__real { margin-top: 4px; }
+
 /* ── Phone tweaks ──────────────────────────────────── */
 @media (max-width: 640px) {
   .lx-bouquet--tl { display: none; }
+  .lx-live__open { left: 50%; top: 50%; font-size: 14px; min-height: 48px; }
   .lx-laptop { width: 72%; }
   .lx-phone-wrap { width: 33%; }
   .lx-pair .lx-phone__screen { aspect-ratio: 9 / 16; }
