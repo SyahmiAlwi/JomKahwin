@@ -9,7 +9,8 @@ import { Bouquet, Petals } from "./decor";
 import { DeviceStage } from "./devices";
 import { ToolShowcase } from "./tools";
 import { Together } from "./together";
-import { Envelope } from "./invite";
+import { TryIt } from "./try";
+import { Collection } from "./collection";
 import { MusicToggle } from "./music";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -85,10 +86,10 @@ export function Landing() {
             <span>the.syinfinity</span>
           </a>
           <nav className="lx-nav__links" aria-label="Utama">
+            <a href="#cuba">Cuba</a>
             <a href="#alat">Alat</a>
             <a href="#berdua">Berdua</a>
-            <a href="#kad">Kad jemputan</a>
-            <a href="#mula">Cara mula</a>
+            <a href="#rekaan">Rekaan kad</a>
           </nav>
           <div className="lx-nav__end">
             <Link className="lx-nav__login" href="/login">Log masuk</Link>
@@ -113,7 +114,7 @@ export function Landing() {
               </motion.p>
               <motion.div className="lx-actions" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.85, ease: EASE }}>
                 <Link className="lx-btn" href="/login">{CTA}<ArrowRight size={18} aria-hidden="true" /></Link>
-                <a className="lx-btn lx-btn--ghost" href="#kad">Lihat kad jemputan</a>
+                <a className="lx-btn lx-btn--ghost" href="#cuba">Cuba tanpa daftar</a>
               </motion.div>
               <motion.p className="lx-note" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 1.1 }}>
                 Percuma, tanpa sebarang bayaran.
@@ -124,7 +125,15 @@ export function Landing() {
             </div>
           </section>
 
-          <section id="alat" className="lx-section" aria-labelledby="alat-h">
+          <section id="cuba" className="lx-section" aria-labelledby="cuba-h">
+            <Reveal className="lx-head">
+              <h2 id="cuba-h" className="lx-h2">Cuba sekarang, <em>tanpa daftar.</em></h2>
+              <p>Tulis nama anda berdua dan tarikh majlis. Dashboard dan kad jemputan anda terbina di sebelah, di laptop dan di telefon.</p>
+            </Reveal>
+            <Reveal delay={0.1}><TryIt /></Reveal>
+          </section>
+
+          <section id="alat" className="lx-section lx-section--paper" aria-labelledby="alat-h">
             <Reveal className="lx-head">
               <h2 id="alat-h" className="lx-h2">Enam alat, <em>satu tempat.</em></h2>
               <p>Pilih satu alat dan cuba sendiri. Semuanya berfungsi di telefon dan komputer.</p>
@@ -142,13 +151,12 @@ export function Landing() {
             <Reveal delay={0.1}><Together /></Reveal>
           </section>
 
-          <section id="kad" className="lx-section lx-section--split" aria-labelledby="kad-h">
-            <Reveal className="lx-head">
-              <h2 id="kad-h" className="lx-h2">Kad jemputan <em>dengan RSVP.</em></h2>
-              <p>Lapan rekaan kad. Kongsi satu pautan di WhatsApp, dan setiap jawapan tetamu terus masuk ke senarai tetamu anda.</p>
-              <Link className="lx-link" href="/rekaan">Lihat kesemua lapan rekaan<ArrowRight size={16} aria-hidden="true" /></Link>
+          <section id="rekaan" className="lx-section" aria-labelledby="rekaan-h">
+            <Reveal className="lx-head lx-head--center">
+              <h2 id="rekaan-h" className="lx-h2">Setiap rekaan, <em>suasananya sendiri.</em></h2>
+              <p>Tekan kad untuk lihat ia dibuka. Kemudian pilih mana-mana daripada lapan rekaan, lihat contoh penuh, atau terus guna.</p>
             </Reveal>
-            <Reveal delay={0.15}><Envelope /></Reveal>
+            <Collection />
           </section>
 
           <section id="mula" className="lx-section lx-section--tint" aria-labelledby="mula-h">

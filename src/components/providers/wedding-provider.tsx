@@ -3,6 +3,9 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useUser } from "@/components/providers/user-provider";
+import { applyTrial } from "@/lib/trial";
+import { INV_ORDER } from "@/components/features/invitation-art";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface WeddingMember {
   user_id: string;
@@ -57,6 +60,9 @@ export function WeddingProvider({ children }: { children: React.ReactNode }) {
       setWeddingId(wedding.id as string);
       setInviteCode(wedding.invite_code as string);
       setOwnerId((wedding.owner_id as string) ?? null);
+
+      // A planner tried on the landing page before sign-up: copy it in once (src/lib/trial.ts).
+      void applyTrial(supabase as unknown as SupabaseClient, wedding.id as string, wedding.owner_id === user.id, INV_ORDER).catch(() => {});
 
       // Fetch members with user metadata
       const { data: memberRows, error: memberErr } = await supabase.rpc(

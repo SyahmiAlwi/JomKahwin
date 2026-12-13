@@ -171,6 +171,7 @@ const TOOLS = [
 
 export function ToolShowcase() {
   const [active, setActive] = useState<(typeof TOOLS)[number]["id"]>("semak");
+  const [view, setView] = useState<"laptop" | "telefon">("laptop");
   const tool = TOOLS.find((t) => t.id === active)!;
   const Screen = tool.Screen;
 
@@ -200,7 +201,16 @@ export function ToolShowcase() {
           );
         })}
       </div>
-      <div className="lx-window" id="lx-tool-panel" role="tabpanel" aria-labelledby={`tab-${active}`}>
+      <div className="lx-tools__view">
+      <div className="lx-seg" role="group" aria-label="Paparan">
+        {(["laptop", "telefon"] as const).map((v) => (
+          <button key={v} type="button" aria-pressed={view === v} className={view === v ? "is-on" : ""} onClick={() => setView(v)}>
+            {view === v && <motion.span layoutId="lx-seg-bg" className="lx-seg__bg" transition={{ type: "spring", stiffness: 420, damping: 38 }} />}
+            <span>{v === "laptop" ? "Laptop" : "Telefon"}</span>
+          </button>
+        ))}
+      </div>
+      <motion.div layout transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }} className={`lx-window${view === "telefon" ? " is-phone" : ""}`} id="lx-tool-panel" role="tabpanel" aria-labelledby={`tab-${active}`}>
         <div className="lx-window__bar" aria-hidden="true"><i /><i /><i /><span>the.syinfinity</span></div>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
@@ -214,6 +224,7 @@ export function ToolShowcase() {
             <Screen />
           </motion.div>
         </AnimatePresence>
+      </motion.div>
       </div>
     </div>
   );
