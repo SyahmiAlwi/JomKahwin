@@ -3,7 +3,8 @@
 import { shortName } from "@/lib/ekad/default-names";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import type { RsvpInvite } from "@/lib/supabase/queries/rsvp";
+import { rsvpUrl, type RsvpInvite } from "@/lib/supabase/queries/rsvp";
+import { StoryMaker, IgIcon } from "./story-maker";
 import { mapsLink, wazeLink, googleCalendarLink } from "@/lib/ekad/links";
 import { LogoMark } from "@/components/ui/logo-mark";
 import { invTheme, invFontStyle, invFontClass, InvMotif, InvOrn, invNameStyle } from "./invitation-art";
@@ -51,6 +52,7 @@ export function InvitationView({ invite, code, token, design, style, onClose, de
   invite: RsvpInvite; code: string; token: string | null; design?: string; style?: InvStyle | null; onClose?: () => void; demo?: boolean;
 }) {
   const [en, setEn] = useState(false);
+  const [story, setStory] = useState(false);
   const L = (ms: string, e: string) => (en ? e : ms);
   const st = (style ?? (invite.style as InvStyle | null)) || {};
   const th = invTheme(design ?? st.design ?? invite.theme) as Th;
@@ -211,6 +213,13 @@ export function InvitationView({ invite, code, token, design, style, onClose, de
               </div>
             )}
 
+            {/* Instagram Story */}
+            <div style={sect}>
+              <div style={h}>{L("Kongsi kegembiraan", "Share the joy")}</div>
+              <div style={{ fontSize: 13, color: th.muted, marginBottom: 12, lineHeight: 1.5 }}>{L("Buat Story Instagram dengan nama pengantin, ayat Al-Quran dan ucapan anda.", "Make an Instagram Story with the couple's names, a Quran verse and your wishes.")}</div>
+              <button onClick={() => setStory(true)} style={{ ...btn(true), width: "100%" }}><IgIcon size={16} /> {L("Buat Story Instagram", "Make an Instagram Story")}</button>
+            </div>
+
             <div style={{ padding: "18px 24px 22px", fontSize: 11, color: th.muted, display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
               <LogoMark size={34} color={th.accent} dot={th.soft} />
               <div>{L("Kad jemputan digital oleh", "Digital invitation by")} <span style={{ color: th.accent, fontWeight: 600 }}>the.syinfinity</span></div>
@@ -218,6 +227,7 @@ export function InvitationView({ invite, code, token, design, style, onClose, de
           </div>
         </div>
       </div>
+      {story && <StoryMaker bride={bride} groom={groom} title={invite.title} date={invite.date} theme={th} link={rsvpUrl(code)} en={en} onClose={() => setStory(false)} />}
     </div>
   );
 }

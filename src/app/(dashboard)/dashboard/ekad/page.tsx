@@ -13,6 +13,7 @@ import { useRsvpSettings, useDefaultCoupleNames, useUpdateRsvpSettings, useUploa
 import { INV_THEMES, INV_ORDER, invTheme, NAME_FONTS, BODY_FONTS, invFontStyle, invFontClass, InvCover } from "@/components/features/invitation-art";
 import { InvitationView, INV_FONTS_HREF, fmtHari, fmtTarikhLong, type InvStyle, type Th } from "@/components/features/invitation-view";
 import { chipBtn, fmtTime } from "@/lib/tentatif";
+import { StoryMaker, IgIcon } from "@/components/features/story-maker";
 
 /* Kad Jemputan — 1:1 with the artifact's JemputanScreen (+ FontPicker, WaTemplates), saved to Supabase. */
 
@@ -56,6 +57,7 @@ export default function EkadPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [edits, setEdits] = useState<Draft | null>(null);
   const [preview, setPreview] = useState(false);
+  const [story, setStory] = useState(false);
   const [copied, setCopied] = useState(false);
 
   if (isLoading || namesLoading) return <Skeleton rows={6} />;
@@ -235,6 +237,9 @@ export default function EkadPage() {
                 <div style={{ flex: 1 }}><Btn kind="primary" full onClick={copy}>{copied ? L("Disalin ✓", "Copied ✓") : L("Salin pautan", "Copy link")}</Btn></div>
                 <div style={{ flex: 1 }}><Btn kind="ghost" full onClick={() => setPreview(true)}>{L("Pratonton", "Preview")}</Btn></div>
               </div>
+              <button type="button" className="tap" onClick={() => setStory(true)} style={{ marginTop: 8, width: "100%", minHeight: 44, borderRadius: 12, border: 0, cursor: "pointer", color: "#fff", fontWeight: 600, fontSize: 14, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "linear-gradient(90deg,#F58529,#DD2A7B 45%,#8134AF 75%,#515BD4)" }}>
+                <IgIcon size={16} /> {L("Template Story Instagram", "Instagram Story template")}
+              </button>
             </Card>
             <Card style={{ padding: 16 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
@@ -349,6 +354,7 @@ export default function EkadPage() {
         </div>
       )}
 
+      {story && <StoryMaker bride={d.brideShort || "Pengantin"} groom={d.groomShort || "Pasangan"} title={d.title} date={d.date || null} theme={invTheme(d.design) as Th} link={link} askFrom={false} en={en} onClose={() => setStory(false)} />}
       {preview && <InvitationView invite={previewInvite} code={settings.rsvp_code} token={null} design={d.design} style={style} onClose={() => setPreview(false)} demo />}
     </Page>
   );
